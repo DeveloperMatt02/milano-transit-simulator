@@ -17,6 +17,14 @@ void main() {
     expect(timeBand(24.5 * 3600), TimeBand.evening);
   });
 
+  test('levels with a non-positive headway are rejected (the scheduler would never stop)', () {
+    Map<String, dynamic> levels(int mid) =>
+        {'peak_headway': 300, 'mid_headway': mid, 'evening_headway': 600, 'service_start': '05:00', 'service_end': '24:00'};
+    expect(ServiceLevels.fromJson(levels(450)).midHeadway, 450);
+    expect(() => ServiceLevels.fromJson(levels(0)), throwsFormatException);
+    expect(() => ServiceLevels.fromJson(levels(-60)), throwsFormatException);
+  });
+
   test('metro headways come from the open-data levels', () {
     final m3 = metroFrequencies['M3']!;
     expect(scheduler.headway('M3', 8 * 3600, DayType.weekday), m3[DayType.weekday]!.peakHeadway);

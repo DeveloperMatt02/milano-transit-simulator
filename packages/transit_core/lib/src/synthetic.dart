@@ -95,15 +95,24 @@ class ServiceLevels {
     this.serviceEnd,
   });
 
-  factory ServiceLevels.fromJson(Map<String, dynamic> json) => ServiceLevels(
-        peakHeadway: (json['peak_headway'] as num).toInt(),
-        midHeadway: (json['mid_headway'] as num).toInt(),
-        eveningHeadway: (json['evening_headway'] as num).toInt(),
-        firstDeparture: json['first_departure'] as String?,
-        lastArrival: json['last_arrival'] as String?,
-        serviceStart: json['service_start'] as String?,
-        serviceEnd: json['service_end'] as String?,
-      );
+  /// Headways must be positive: the scheduler advances by them until the last run.
+  factory ServiceLevels.fromJson(Map<String, dynamic> json) {
+    int headway(String key) {
+      final value = (json[key] as num).toInt();
+      if (value <= 0) throw FormatException('$key must be positive', value);
+      return value;
+    }
+
+    return ServiceLevels(
+      peakHeadway: headway('peak_headway'),
+      midHeadway: headway('mid_headway'),
+      eveningHeadway: headway('evening_headway'),
+      firstDeparture: json['first_departure'] as String?,
+      lastArrival: json['last_arrival'] as String?,
+      serviceStart: json['service_start'] as String?,
+      serviceEnd: json['service_end'] as String?,
+    );
+  }
 
   final int peakHeadway;
   final int midHeadway;
