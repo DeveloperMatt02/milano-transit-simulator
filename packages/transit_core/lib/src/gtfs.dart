@@ -61,6 +61,7 @@ class GtfsRoute {
     required this.longName,
     required this.mode,
     required this.color,
+    this.coverageStart,
     required this.coverageEnd,
   });
 
@@ -71,6 +72,9 @@ class GtfsRoute {
   final String longName;
   final TransitMode mode;
   final String? color;
+
+  /// First date with trips in the feed (optional in format v1).
+  final CivilDate? coverageStart;
 
   /// Last date with trips in the feed; after it the synthetic timetable is used (ADR 0004).
   final CivilDate? coverageEnd;
@@ -167,6 +171,7 @@ class GtfsDataset {
           longName: raw['long_name'] as String? ?? '',
           mode: TransitMode.fromCode(raw['mode'] as String),
           color: raw['color'] as String?,
+          coverageStart: raw['coverage_start'] == null ? null : CivilDate.parse(raw['coverage_start'] as String),
           coverageEnd: raw['coverage_end'] == null ? null : CivilDate.parse(raw['coverage_end'] as String),
         ),
     ];
@@ -188,6 +193,10 @@ class GtfsDataset {
         ),
     ];
     final window = timetable['window'] as Map<String, dynamic>;
+    final windowDays = (window['days'] as num).toInt();
+    if (windowDays < 1 || windowDays > maxWindowDays) {
+      throw FormatException('timetable.json: window.days=$windowDays outside 1..$maxWindowDays');
+    }
     final trips = timetable['trips'] as Map<String, dynamic>;
     return GtfsDataset._(
       stops: stops,
@@ -196,7 +205,7 @@ class GtfsDataset {
       patterns: patterns,
       profiles: profiles,
       windowStart: CivilDate.parse(window['start'] as String),
-      windowDays: (window['days'] as num).toInt(),
+      windowDays: windowDays,
       services: [for (final m in timetable['services'] as List<dynamic>) (m as num).toInt()],
       tripStart: _ints(trips['start']),
       tripProfile: _ints(trips['profile']),
@@ -208,6 +217,9 @@ class GtfsDataset {
   }
 
   static const formatVersion = 1;
+
+  /// Maximum window length so service bit masks stay within 53-bit exact integers on the web.
+  static const maxWindowDays = 52;
 
   final List<GtfsStop> stops;
   final List<GtfsStation> stations;
@@ -254,12 +266,13 @@ class GtfsDataset {
   }
 
   /// ADR 0004: GTFS times are authoritative for [routeName] on [date] only when the route is
-  /// in the dataset, the date is inside the window and not after the route's coverage end.
+  /// in the dataset, the date is inside the window and within the route's coverage bounds.
   bool covers(String routeName, CivilDate date) {
     final r = route(routeName);
     if (r == null || dayIndex(date) == null) return false;
+    final start = r.coverageStart;
     final end = r.coverageEnd;
-    return end == null || date <= end;
+    return (start == null || date >= start) && (end == null || date <= end);
   }
 
   /// Metro stations and surface stops as places (metro platforms are merged into stations).
@@ -286,6 +299,8 @@ class GtfsDataset {
     final today = dayIndex(date);
     final tomorrow = dayIndex(date.addDays(1));
     final nextRoutes = nextDayRoutes ?? routes;
+    final todayBit = today == null ? 0 : _bit(today);
+    final tomorrowBit = tomorrow == null ? 0 : _bit(tomorrow);
     final out = <Trip>[];
     for (var i = 0; i < tripCount; i++) {
       final profile = profiles[tripProfile[i]];
@@ -293,13 +308,10 @@ class GtfsDataset {
       final route = this.routes[pattern.route];
       final mask = services[tripService[i]];
       final start = tripStart[i];
-      if (today != null && start >= serviceDayStart && (mask >> today) & 1 == 1 && routes.contains(route.name)) {
+      if (today != null && start >= serviceDayStart && _hasBit(mask, todayBit) && routes.contains(route.name)) {
         out.add(_trip(i, route, pattern, profile, 0, ''));
       }
-      if (tomorrow != null &&
-          start < serviceDayStart &&
-          (mask >> tomorrow) & 1 == 1 &&
-          nextRoutes.contains(route.name)) {
+      if (tomorrow != null && start < serviceDayStart && _hasBit(mask, tomorrowBit) && nextRoutes.contains(route.name)) {
         out.add(_trip(i, route, pattern, profile, secondsPerDay, '+1'));
       }
     }
@@ -334,7 +346,23 @@ class GtfsDataset {
   List<(double, double)> shape(int index) => decodePolyline(shapes[index], precision: shapePrecision);
 }
 
+/// 2^[n] without `<<`, which truncates to 32 bits when compiled to JavaScript.
+int _bit(int n) {
+  var v = 1;
+  for (var i = 0; i < n; i++) {
+    v *= 2;
+  }
+  return v;
+}
+
+/// True when bit [bit] (a power of two from [_bit]) is set in [mask]; exact up to 2^53 on every
+/// platform, unlike `(mask >> day) & 1`.
+bool _hasBit(int mask, int bit) => (mask ~/ bit).isOdd;
+
 /// Google encoded polyline -> (lat, lon) points (same algorithm as build_gtfs.py).
+///
+/// Uses integer multiplication/division rather than bitwise `<<` and `~` so negative deltas and
+/// higher precisions decode identically on Dart VM, `dart2js` (unsigned 32-bit bitwise ops) and Wasm.
 List<(double, double)> decodePolyline(String encoded, {int precision = 5}) {
   final factor = _pow10(precision);
   final points = <(double, double)>[];
@@ -343,16 +371,17 @@ List<(double, double)> decodePolyline(String encoded, {int precision = 5}) {
   var lon = 0;
   while (index < encoded.length) {
     for (var coordinate = 0; coordinate < 2; coordinate++) {
-      var shift = 0;
+      var mult = 1;
       var result = 0;
       while (true) {
         final byte = encoded.codeUnitAt(index) - 63;
         index++;
-        result |= (byte & 0x1F) << shift;
-        shift += 5;
+        result += (byte & 0x1F) * mult;
+        mult *= 32;
         if (byte < 0x20) break;
       }
-      final delta = (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+      final half = result ~/ 2;
+      final delta = result.isOdd ? -(half + 1) : half;
       if (coordinate == 0) {
         lat += delta;
       } else {

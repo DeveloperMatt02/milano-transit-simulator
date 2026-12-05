@@ -67,6 +67,8 @@ jobs:
         continue-on-error: true # style only: reported, not blocking
       - run: dart analyze --fatal-warnings
       - run: dart test --reporter expanded
+      - name: Web number semantics (compiled to JavaScript)
+        run: dart test -p node test/js_numbers_test.dart --reporter expanded
       - name: Benchmark (budgets enforced)
         run: dart run benchmark/engine_benchmark.dart --check | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash

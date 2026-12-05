@@ -42,6 +42,8 @@ void main() {
       expect(dataset.route('M1')!.color, '#FF0000');
       expect(dataset.route('15')!.mode, TransitMode.tram);
       expect(dataset.route('15')!.coverageEnd, CivilDate(2026, 10, 7));
+      expect(dataset.route('15')!.coverageStart, monday);
+      expect(dataset.route('M1')!.coverageStart, CivilDate(2026, 9, 1)); // service `old`, before the window
       expect(dataset.route('90')!.mode, TransitMode.trolleybus);
       expect(dataset.route('N25')!.mode, TransitMode.bus);
       expect(dataset.route('nope'), isNull);
@@ -80,6 +82,27 @@ void main() {
       );
     });
 
+    test('window length outside 1..52 days is rejected (53-bit service masks)', () {
+      GtfsDataset withDays(int days) => fixtureDataset(
+            editTimetable: (t) => (t['window'] as Map<String, dynamic>)['days'] = days,
+          );
+      expect(() => withDays(0), throwsFormatException);
+      expect(() => withDays(GtfsDataset.maxWindowDays + 1), throwsFormatException);
+      expect(withDays(GtfsDataset.maxWindowDays).windowDays, GtfsDataset.maxWindowDays);
+    });
+
+    test('coverage_start is optional (datasets built before it was added)', () {
+      final old = fixtureDataset(
+        editNetwork: (n) {
+          for (final r in n['routes'] as List<dynamic>) {
+            (r as Map<String, dynamic>).remove('coverage_start');
+          }
+        },
+      );
+      expect(old.route('15')!.coverageStart, isNull);
+      expect(old.covers('15', monday), isTrue);
+    });
+
     test('shapes and meta are optional', () {
       final bare = GtfsDataset.fromJson(
         network: readJson('test/fixtures/gtfs_mini/network.json'),
@@ -106,6 +129,47 @@ void main() {
       expect(dataset.covers('M1', CivilDate(2026, 10, 12)), isFalse);
       expect(dataset.covers('M1', CivilDate(2026, 10, 4)), isFalse);
       expect(dataset.covers('nope', monday), isFalse);
+    });
+
+    test('covers needs the date on or after coverage start', () {
+      // A route that starts in the feed after the window start (e.g. a feed published on the
+      // build day, while the window also holds the previous service day).
+      final late = fixtureDataset(
+        editNetwork: (n) => ((n['routes'] as List<dynamic>)[1] as Map<String, dynamic>)['coverage_start'] = '2026-10-06',
+      );
+      expect(late.covers('15', monday), isFalse);
+      expect(late.covers('15', CivilDate(2026, 10, 6)), isTrue);
+      expect(late.covers('15', CivilDate(2026, 10, 7)), isTrue);
+    });
+  });
+
+  group('service masks above 32 bits', () {
+    // Same fixture, but the window starts 34 days earlier: Monday 10-05 is window day 34 and
+    // every mask is shifted by 34 bits. `(mask >> day) & 1` truncates to 32 bits on the web.
+    final shifted = fixtureDataset(
+      editTimetable: (t) {
+        final window = t['window'] as Map<String, dynamic>;
+        window['start'] = '2026-09-01';
+        window['days'] = (window['days'] as int) + 34;
+        var factor = 1;
+        for (var i = 0; i < 34; i++) {
+          factor *= 2;
+        }
+        t['services'] = [for (final m in t['services'] as List<dynamic>) (m as int) * factor];
+      },
+    );
+
+    test('same trips on every day of the original window', () {
+      for (var d = 0; d < 7; d++) {
+        final date = monday.addDays(d);
+        expect(shifted.dayIndex(date), 34 + d);
+        expect(
+          shifted.tripsOnServiceDate(date, routes: _all).map((t) => t.id),
+          dataset.tripsOnServiceDate(date, routes: _all).map((t) => t.id),
+          reason: '$date',
+        );
+      }
+      expect(shifted.tripsOnServiceDate(CivilDate(2026, 9, 2), routes: _all), isEmpty);
     });
   });
 
@@ -184,6 +248,15 @@ void main() {
         (38.5, -120.2),
         (40.7, -120.95),
         (43.252, -126.453),
+      ]);
+    });
+
+    test('precision 6 and negative deltas, as encoded by scripts/build_gtfs.py', () {
+      // encode_polyline([(45.464123, 9.189982), (45.470011, 9.176543), (45.45, 9.2)], precision=6)
+      expect(decodePolyline('ub|uuA{d|oP_oJ|fYtaf@ayl@', precision: 6), [
+        (45.464123, 9.189982),
+        (45.470011, 9.176543),
+        (45.45, 9.2),
       ]);
     });
 

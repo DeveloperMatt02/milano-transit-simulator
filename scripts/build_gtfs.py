@@ -17,15 +17,16 @@ timetable compactly:
 
 Output files (format version 1, documented in docs/TECHNICAL_DESIGN.md §9):
 
-* ``network.json``   stops, metro stations, routes (with ``coverage_end``), patterns
+* ``network.json``   stops, metro stations, routes (with ``coverage_start``/``coverage_end``), patterns
 * ``timetable.json`` window, services, profiles, trips (columnar)
 * ``shapes.json``    simplified route geometry as encoded polylines
 * ``meta.json``      feed version and validity, counts, warnings, attribution
 
-``coverage_end`` is the last date for which the feed has trips of that route. The feed
-expires by mode at different dates (e.g. surface lines before the metro), so the app
-decides route by route and day by day whether to use these times or the synthetic
-scheduler (ADR 0002).
+``coverage_start`` and ``coverage_end`` are the first and last dates for which the feed has
+trips of that route. The feed expires by mode at different dates (e.g. surface lines before
+the metro), so the app decides route by route and day by day whether to use these times or
+the synthetic scheduler (ADR 0002, ADR 0004). The window is at most ``MAX_WINDOW_DAYS`` long,
+so the service bit masks stay exact integers in JavaScript (53 bits).
 
 Usage::
 
@@ -55,6 +56,7 @@ from common import JS_DATA_DIR, RAW_DIR, REPO_ROOT, read_js_constant
 
 FORMAT_VERSION = 1
 DEFAULT_DAYS = 14
+MAX_WINDOW_DAYS = 52  # service masks must stay within 53-bit exact JSON/JS integers
 DEFAULT_BUDGET_MB = 5
 SHAPE_TOLERANCE_M = 5.0
 METRO_MATCH_M = 400.0
@@ -390,18 +392,22 @@ def _route_name(row: dict, mode: str) -> str:
 def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro_reference=None,
           stop_names=None, line_modes=None, built_at: str | None = None) -> dict:
     """Builds the four output documents in memory (deterministic except ``meta.built_at``)."""
+    if not 1 <= days <= MAX_WINDOW_DAYS:
+        raise ValueError(f"window of {days} days outside 1..{MAX_WINDOW_DAYS}")
     stop_names = stop_names or {}
     line_modes = line_modes or {}
     warnings: list[str] = []
     window = window_dates(start, days)
     dates = service_dates(source)
     masks = service_masks(dates, window)
+    first_date = {service_id: min(days_) for service_id, days_ in dates.items() if days_}
     last_date = {service_id: max(days_) for service_id, days_ in dates.items() if days_}
 
     routes = {row["route_id"]: row for row in source.rows("routes.txt")}
     modes = {route_id: _route_mode(row, line_modes) for route_id, row in routes.items()}
 
-    # Trips: coverage end per route over the whole feed, details of the trips inside the window.
+    # Trips: coverage bounds per route over the whole feed, details of the trips inside the window.
+    coverage_start: dict[str, dt.date] = {}
     coverage_end: dict[str, dt.date] = {}
     active: dict[str, tuple] = {}
     unknown_routes = 0
@@ -410,6 +416,9 @@ def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro
         if route_id not in routes:
             unknown_routes += 1
             continue
+        first = first_date.get(service_id)
+        if first and (route_id not in coverage_start or first < coverage_start[route_id]):
+            coverage_start[route_id] = first
         end = last_date.get(service_id)
         if end and (route_id not in coverage_end or end > coverage_end[route_id]):
             coverage_end[route_id] = end
@@ -556,6 +565,7 @@ def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro
             "long_name": prettify_name(row.get("route_long_name", "") or ""),
             "mode": mode,
             "color": f"#{color.upper()}" if re.fullmatch(r"[0-9A-Fa-f]{6}", color) else None,
+            "coverage_start": coverage_start[route_id].isoformat() if route_id in coverage_start else None,
             "coverage_end": coverage_end[route_id].isoformat() if route_id in coverage_end else None,
         })
 
@@ -720,8 +730,8 @@ def main(argv=None) -> int:
     parser.add_argument("--days", type=int, default=DEFAULT_DAYS, help="days covered from --start (the previous service day is added)")
     parser.add_argument("--budget-mb", type=float, default=DEFAULT_BUDGET_MB, help="maximum gzip size of the output")
     args = parser.parse_args(argv)
-    if args.days < 1:
-        parser.error("--days must be at least 1")
+    if args.days < 1 or args.days + 1 > MAX_WINDOW_DAYS:
+        parser.error(f"--days must be between 1 and {MAX_WINDOW_DAYS - 1}")
 
     if not args.gtfs.exists():
         print(f"Missing {args.gtfs}. Download it with: python scripts/download_open_data.py --gtfs", file=sys.stderr)

@@ -31,12 +31,17 @@ PlaceRegistry surfacePlaces() => PlaceRegistry()..addAll(surfaceNetwork.stops.va
 final golden = readJson('test/golden/js_engine.json');
 
 /// GTFS fixture built from tests/python/fixtures/gtfs_mini (tool/make_fixtures.py).
-GtfsDataset fixtureDataset({void Function(Map<String, dynamic> timetable)? editTimetable}) {
+GtfsDataset fixtureDataset({
+  void Function(Map<String, dynamic> timetable)? editTimetable,
+  void Function(Map<String, dynamic> network)? editNetwork,
+}) {
   const dir = 'test/fixtures/gtfs_mini';
   final timetable = readJson('$dir/timetable.json');
   editTimetable?.call(timetable);
+  final network = readJson('$dir/network.json');
+  editNetwork?.call(network);
   return GtfsDataset.fromJson(
-    network: readJson('$dir/network.json'),
+    network: network,
     timetable: timetable,
     shapes: readJson('$dir/shapes.json'),
     meta: readJson('$dir/meta.json'),
