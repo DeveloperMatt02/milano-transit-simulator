@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:milano_transit/src/app.dart';
+import 'package:milano_transit/src/data/gtfs_repository.dart';
+import 'package:milano_transit/src/map/geojson.dart';
+import 'package:milano_transit/src/map/transit_map.dart';
+import 'package:milano_transit/src/sim/service_day.dart';
+import 'package:milano_transit/src/state/providers.dart';
+import 'package:transit_core/transit_core.dart';
+
+import 'support/fakes.dart';
+import 'support/files.dart';
+
+/// The app at a fixed instant, with the given dataset and a fake map.
+Future<FakeMap> _pumpApp(WidgetTester tester, {required DateTime now, GtfsLoad? gtfs}) async {
+  final map = FakeMap();
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        clockProvider.overrideWithValue(SimulationClock(now: () => now, monotonicMs: () => 0)),
+        syntheticFilesProvider.overrideWithValue(AsyncData(syntheticFiles())),
+        gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
+        dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
+        transitMapBuilderProvider.overrideWithValue(map.builder),
+      ],
+      child: const MilanoTransitApp(),
+    ),
+  );
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  return map;
+}
+
+void main() {
+  testWidgets('without a dataset: metro network and moving vehicles, app-wide estimated notice', (tester) async {
+    // 08:00 in Milan on Wednesday 9 December 2026 (CET).
+    final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+
+    expect(find.text('08:00:00'), findsOneWidget);
+    expect(find.textContaining('2026-12-09 · weekday'), findsOneWidget);
+    expect(find.textContaining('every line shows estimated times'), findsOneWidget);
+    expect(find.text('Simulated positions, not live'), findsOneWidget);
+
+    expect(map.networks, hasLength(1));
+    final lines = {for (final f in map.networks.single['features'] as List<Json>) (f['properties'] as Json)['l']};
+    expect(lines, {'M1', 'M2', 'M3', 'M4', 'M5'});
+    expect(map.vehicles, isNotEmpty);
+    final vehicles = map.vehicles.last['features'] as List<Json>;
+    expect(vehicles.length, greaterThan(50)); // weekday morning peak, whole metro
+    expect({for (final v in vehicles) (v['properties'] as Json)['l']}, everyElement(startsWith('M')));
+  });
+
+  testWidgets('with a valid dataset: official timetable and release', (tester) async {
+    // 10:00 in Milan on Tuesday 6 October 2026 (CEST), inside the fixture's window.
+    await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache));
+
+    expect(find.text('10:00:00'), findsOneWidget);
+    expect(find.text('ATM official timetable · release 999'), findsOneWidget);
+    expect(find.textContaining('estimated'), findsNothing);
+  });
+
+  testWidgets('at 03:00 the next service date is loaded', (tester) async {
+    var now = DateTime.utc(2026, 12, 10, 1, 59, 59); // 02:59:59 on the 10th: service day of the 9th
+    final map = FakeMap();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          clockProvider.overrideWithValue(SimulationClock(now: () => now, monotonicMs: () => 0)),
+          syntheticFilesProvider.overrideWithValue(AsyncData(syntheticFiles())),
+          gtfsLoadProvider.overrideWithValue(const AsyncData(GtfsLoad(null, GtfsOrigin.none))),
+          dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
+          transitMapBuilderProvider.overrideWithValue(map.builder),
+        ],
+        child: const MilanoTransitApp(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('2026-12-09'), findsOneWidget);
+
+    now = DateTime.utc(2026, 12, 10, 2, 0, 1);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.textContaining('2026-12-10'), findsOneWidget);
+    expect(map.networks, hasLength(2)); // the new day's network was pushed
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

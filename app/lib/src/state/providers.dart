@@ -1,0 +1,68 @@
+/// App state (Riverpod 3). Positions are not state: the frame loop of the map screen reads the
+/// engine and pushes them to the map directly; widgets rebuild at most a few times a second.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:transit_core/transit_core.dart';
+
+import '../data/files.dart';
+import '../data/gtfs_cache_stub.dart' if (dart.library.io) '../data/gtfs_cache_io.dart';
+import '../data/gtfs_repository.dart';
+import '../sim/service_day.dart';
+
+final syntheticFilesProvider = FutureProvider<SyntheticFiles>((ref) => SyntheticFiles.load(rootBundle));
+
+final httpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+final gtfsRepositoryProvider = Provider<GtfsRepository>(
+  (ref) => GtfsRepository(fetch: httpFetcher(ref.watch(httpClientProvider)), cache: createGtfsCache()),
+);
+
+/// The GTFS dataset of this run (never fails: without one the timetable is estimated).
+final gtfsLoadProvider = FutureProvider<GtfsLoad>((ref) => ref.watch(gtfsRepositoryProvider).load());
+
+final clockProvider = Provider<SimulationClock>((ref) => SimulationClock());
+
+/// The service date the clock is on (changes at 03:00, after a suspension, or by time travel).
+final serviceDateProvider = NotifierProvider<ServiceDateNotifier, CivilDate>(ServiceDateNotifier.new);
+
+class ServiceDateNotifier extends Notifier<CivilDate> {
+  @override
+  CivilDate build() => ref.read(clockProvider).milanNow.serviceDate;
+
+  void set(CivilDate date) => state = date;
+}
+
+/// How a day is built: in the background by default, synchronously in tests.
+final dayBuilderProvider = Provider<Future<ServiceDay> Function(DayRequest)>((ref) => buildServiceDayInBackground);
+
+/// The timetable and engine of a service date. A dataset that was just downloaded is saved once
+/// a day has been built from it, so the saved copy always parses.
+final serviceDayProvider = FutureProvider.autoDispose.family<ServiceDay, CivilDate>((ref, date) async {
+  final synthetic = await ref.watch(syntheticFilesProvider.future);
+  final load = await ref.watch(gtfsLoadProvider.future);
+  final day = await ref.watch(dayBuilderProvider)(DayRequest(date: date, synthetic: synthetic, gtfs: load.files));
+  final files = load.files;
+  if (load.origin == GtfsOrigin.network && files != null && day.gtfsLoaded) {
+    unawaited(ref.read(gtfsRepositoryProvider).save(files).catchError((Object _) {}));
+  }
+  return day;
+});
+
+/// Simulation time for the widgets, refreshed by the frame loop about four times a second.
+final simTimeProvider = NotifierProvider<SimTimeNotifier, double>(SimTimeNotifier.new);
+
+class SimTimeNotifier extends Notifier<double> {
+  @override
+  double build() => ref.read(clockProvider).simTime;
+
+  void set(double seconds) => state = seconds;
+}

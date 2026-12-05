@@ -1,0 +1,44 @@
+import 'package:flutter/widgets.dart';
+import 'package:milano_transit/src/map/geojson.dart';
+import 'package:milano_transit/src/map/transit_map.dart';
+import 'package:milano_transit/src/map/vehicle_feed.dart';
+
+/// Stands in for the platform map in widget tests and records what the app sends it.
+class FakeMap implements TransitMapController {
+  final networks = <Json>[];
+  final vehicles = <Json>[];
+
+  @override
+  Future<void> showNetwork({required Json lines, required Json stations}) async => networks.add(lines);
+
+  @override
+  Future<void> setVehicles(Json collection) async => vehicles.add(collection);
+
+  TransitMapBuilder get builder =>
+      ({required onReady, required onBounds}) => _FakeMapView(map: this, onReady: onReady, onBounds: onBounds);
+}
+
+class _FakeMapView extends StatefulWidget {
+  const _FakeMapView({required this.map, required this.onReady, required this.onBounds});
+
+  final FakeMap map;
+  final void Function(TransitMapController) onReady;
+  final void Function(GeoBounds) onBounds;
+
+  @override
+  State<_FakeMapView> createState() => _FakeMapViewState();
+}
+
+class _FakeMapViewState extends State<_FakeMapView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.onReady(widget.map);
+      widget.onBounds(const GeoBounds(south: 45.38, west: 9.04, north: 45.56, east: 9.32));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: Color(0xFFE8E8E8));
+}

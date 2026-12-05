@@ -1,0 +1,127 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:milano_transit/src/map/geojson.dart';
+import 'package:milano_transit/src/map/vehicle_feed.dart';
+import 'package:transit_core/transit_core.dart';
+
+final _trip = Trip(
+  id: 'T1',
+  lineId: 'M1',
+  mode: TransitMode.metro,
+  from: 'A',
+  to: 'B',
+  stopIds: const ['a', 'b'],
+  arrivals: Int32List.fromList([0, 100]),
+  departures: Int32List.fromList([0, 100]),
+);
+
+VehicleState _at(double lat, double lon) => VehicleState(
+  trip: _trip,
+  status: VehicleStatus.moving,
+  stopIndex: 0,
+  lat: lat,
+  lon: lon,
+  secondsToNext: 10,
+  speed: 30,
+  angle: 0,
+  progress: 0.5,
+  segmentProgress: 0.5,
+);
+
+/// A stopwatch the test moves by hand.
+class _Watch implements Stopwatch {
+  Duration now = Duration.zero;
+
+  @override
+  Duration get elapsed => now;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+const _milan = GeoBounds(south: 45.40, west: 9.10, north: 45.50, east: 9.30);
+const _colors = {'M1': '#E2231A'};
+
+List<List<double>> _coordinates(Json collection) => [
+  for (final f in collection['features'] as List<Json>) ((f['geometry'] as Json)['coordinates'] as List<double>),
+];
+
+void main() {
+  test('pushes only vehicles inside the visible area plus the margin', () {
+    final pushed = <Json>[];
+    final feed = VehicleFeed((c) async => pushed.add(c), margin: 0.2)..bounds = _milan;
+    // Margin: 0.02° of latitude, 0.04° of longitude.
+    feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _colors);
+    expect(_coordinates(pushed.single), [
+      [9.2, 45.45],
+      [9.2, 45.515],
+    ]);
+  });
+
+  test('without bounds (before the first camera event) every vehicle is pushed', () {
+    final pushed = <Json>[];
+    VehicleFeed((c) async => pushed.add(c)).frame([_at(45.45, 9.2), _at(50, 10)], _colors);
+    expect((pushed.single['features'] as List<Json>).length, 2);
+  });
+
+  test('vehicle features carry colour, line and trip', () {
+    final json = vehiclesGeoJson([_at(45.45, 9.2)], _colors);
+    expect((json['features'] as List<Json>).single['properties'], {'c': '#E2231A', 'l': 'M1', 't': 'T1'});
+    expect(
+      (vehiclesGeoJson([_at(45.45, 9.2)], const {})['features'] as List<Json>).single['properties']['c'],
+      '#888888',
+    );
+  });
+
+  test('at most maxPoints, evenly spread and stable', () {
+    final items = List.generate(1200, (i) => i);
+    final kept = VehicleFeed.thin(items, 500);
+    expect(kept.length, 500);
+    expect(kept.first, 0);
+    expect(kept.last, greaterThan(1190));
+    expect(VehicleFeed.thin(items, 500), kept);
+    expect(VehicleFeed.thin([1, 2, 3], 500), [1, 2, 3]);
+  });
+
+  test('one update in flight: frames are skipped until it completes', () async {
+    final pending = <Completer<void>>[];
+    final feed = VehicleFeed((_) {
+      final c = Completer<void>();
+      pending.add(c);
+      return c.future;
+    });
+    feed.frame([_at(45.45, 9.2)], _colors);
+    feed.frame([_at(45.45, 9.2)], _colors);
+    expect((feed.pushed, feed.skippedBusy), (1, 1));
+    pending.single.complete();
+    await Future<void>.delayed(Duration.zero);
+    feed.frame([_at(45.45, 9.2)], _colors);
+    expect(feed.pushed, 2);
+  });
+
+  test('slow updates drop the cadence to 10 Hz, fast ones bring it back to every frame', () async {
+    final watch = _Watch();
+    var cost = const Duration(milliseconds: 30);
+    final feed = VehicleFeed((_) async => watch.now += cost, stopwatch: watch);
+    Future<void> frame() async {
+      feed.frame([_at(45.45, 9.2)], _colors);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    await frame();
+    expect(feed.interval, const Duration(milliseconds: 100));
+    watch.now += const Duration(milliseconds: 20);
+    await frame(); // 50 ms after the last update: too early
+    expect(feed.pushed, 1);
+    watch.now += const Duration(milliseconds: 60);
+    cost = const Duration(milliseconds: 2);
+    for (var i = 0; i < 12; i++) {
+      await frame();
+      watch.now += const Duration(milliseconds: 100);
+    }
+    expect(feed.averageUpdateMs, lessThan(10));
+    expect(feed.interval, Duration.zero);
+  });
+}
