@@ -240,6 +240,13 @@ graph LR
   - at most 500 points, thinned evenly;
   - one update in flight;
   - every frame while updates fit the frame budget, 10 Hz otherwise.
+* **Themes.** Noorda light and dark (`lib/src/theme/noorda.dart`) carry the Lite app's colours in a `ThemeExtension`, `TransitPalette`:
+  - the OpenFreeMap style (Positron, Dark);
+  - metro colours by line and surface colours by mode;
+  - station, interchange and vehicle rings;
+  - panel, text, clock and notice colours.
+
+  The map and the vehicles take their colours from the palette, not from the data. A theme change pushes the network again in the new colours and recreates the map, keeping the camera where it was, because the base style changes. Automatic is `ThemeMode.system`; the choice and its persistence arrive with the settings step. Contrast checks are ported from the Lite app's `themes.test.js`: badge text, panel text, clock and notices all meet WCAG AA.
 * **Diagnostics.** Tapping the status panel shows the build time of the day and the map update figures, for measuring on a phone.
 * **Notices (ADR 0006).** The status panel shows the official timetable with its release, the app-wide notice when the feed is not valid, and the names of the metro lines with estimated times under a valid feed. Lines missing from a valid feed are neither drawn nor animated.
-* **So far:** metro lines, stations and vehicles; clock and notices in English. Themes, IT/EN, sheets, boards, tracking, time travel, search, settings and accessibility follow in this order.
+* **So far:** metro lines, stations and vehicles; Noorda light and dark; clock and notices in English. IT/EN, sheets, boards, tracking, time travel, search, settings and accessibility follow in this order.

@@ -63,7 +63,7 @@ It is not a journey planner and not live tracking, because no real-time data exi
   | estimated times | orari stimati | |
   | service day | giornata di servizio | 03:00 → 27:00 |
 
-- **Undecided:** which visual styles of the Lite app carry over (Noorda light and dark, Fiord, Automatic). This is decided during F4.
+- **Visual styles (decided in F4):** Noorda light and dark from the Lite app, plus Automatic, which follows the system. Fiord stays in the Lite app only. Archivo and IBM Plex Mono are bundled (SIL OFL).
 
 ## Brand Commitments
 
