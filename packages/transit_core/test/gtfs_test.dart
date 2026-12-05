@@ -131,15 +131,50 @@ void main() {
       expect(dataset.covers('nope', monday), isFalse);
     });
 
-    test('covers needs the date on or after coverage start', () {
-      // A route that starts in the feed after the window start (e.g. a feed published on the
-      // build day, while the window also holds the previous service day).
-      final late = fixtureDataset(
+    test('coverage starts on the first date of the feed, not of the route', () {
+      // A feed published on the build day: the window's first day (the previous service day)
+      // comes before every route.
+      final fresh = fixtureDataset(
+        editNetwork: (n) {
+          for (final r in n['routes'] as List<dynamic>) {
+            (r as Map<String, dynamic>)['coverage_start'] = '2026-10-06';
+          }
+        },
+      );
+      expect(fresh.feedStart, CivilDate(2026, 10, 6));
+      expect(fresh.covers('M1', monday), isFalse);
+      expect(fresh.isValidOn(monday), isFalse);
+      expect(fresh.covers('M1', CivilDate(2026, 10, 6)), isTrue);
+
+      // A route with sparse service (e.g. a cemetery shuttle) whose first run comes later:
+      // covered from the feed start, so "no service" before its first run, not estimated.
+      final sparse = fixtureDataset(
         editNetwork: (n) => ((n['routes'] as List<dynamic>)[1] as Map<String, dynamic>)['coverage_start'] = '2026-10-06',
       );
-      expect(late.covers('15', monday), isFalse);
-      expect(late.covers('15', CivilDate(2026, 10, 6)), isTrue);
-      expect(late.covers('15', CivilDate(2026, 10, 7)), isTrue);
+      expect(sparse.feedStart, CivilDate(2026, 9, 1));
+      expect(sparse.covers('15', monday), isTrue);
+    });
+
+    test('isValidOn: window and first/last date of the feed', () {
+      expect(dataset.feedStart, CivilDate(2026, 9, 1));
+      expect(dataset.feedEnd, CivilDate(2026, 10, 11));
+      expect(dataset.isValidOn(monday), isTrue);
+      expect(dataset.isValidOn(CivilDate(2026, 10, 11)), isTrue);
+      expect(dataset.isValidOn(CivilDate(2026, 10, 12)), isFalse); // outside the window
+      final expired = fixtureDataset(
+        editNetwork: (n) {
+          for (final r in n['routes'] as List<dynamic>) {
+            (r as Map<String, dynamic>)['coverage_end'] = '2026-10-09';
+          }
+        },
+      );
+      expect(expired.isValidOn(CivilDate(2026, 10, 10)), isFalse); // after the last date of the feed
+    });
+
+    test('all_routes: datasets built before it list only the routes with trips in the window', () {
+      expect(dataset.listsAllRoutes, isTrue);
+      final old = fixtureDataset(editNetwork: (n) => n.remove('all_routes'));
+      expect(old.listsAllRoutes, isFalse);
     });
   });
 

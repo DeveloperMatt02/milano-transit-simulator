@@ -168,6 +168,18 @@ class Build(unittest.TestCase):
         self.assertEqual(m1["coverage_start"], "2026-09-01")
         self.assertEqual((t15["coverage_start"], b90["coverage_start"], n25["coverage_start"]), ("2026-10-05",) * 3)
 
+    def test_every_route_of_the_feed_is_listed(self):
+        # After the tram's last day (2026-10-07) route 15 has no trips in the window, but it is
+        # still listed with its coverage: the app shows it as estimated, not as missing.
+        out = g.build(g.GtfsSource(FIXTURE), dt.date(2026, 10, 9), 3, metro_reference=REFERENCE)
+        net = out["network"]
+        self.assertIs(net["all_routes"], True)
+        names = [r["name"] for r in net["routes"]]
+        self.assertEqual(sorted(names), sorted(["M1", "15", "90", "N25"]))
+        t15 = names.index("15")
+        self.assertEqual(net["routes"][t15]["coverage_end"], "2026-10-07")
+        self.assertFalse(any(p["route"] == t15 for p in net["patterns"]))
+
     def test_window_longer_than_the_mask_limit_is_rejected(self):
         with self.assertRaises(ValueError):
             g.build(g.GtfsSource(FIXTURE), dt.date(2026, 10, 5), g.MAX_WINDOW_DAYS + 1)

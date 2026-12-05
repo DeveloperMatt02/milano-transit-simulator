@@ -210,7 +210,7 @@ graph LR
     K(SimulationClock<br/>Milan CET/CEST) --> E
 ```
 
-* **ScheduleComposer** applies ADR 0004: a line uses GTFS times on a service day when the dataset covers it, otherwise the synthetic timetable; `estimatedLines` feeds the "estimated times" notice.
+* **ScheduleComposer** applies ADR 0004 and ADR 0006: a line uses GTFS times on a service day when the dataset covers it, otherwise the synthetic timetable, except a line missing from a valid feed, which is not shown. `estimatedLines` feeds the per-line "estimated times" notice; `feedCoversDate` is false when the whole timetable is estimated.
 * **TransitEngine** returns the same vehicles and boards as the JS engine (parity tests on recorded JS output) but visits only the trips of one 5-minute bucket per frame and only the trips serving a place per board.
 * **Milan time** is computed with the EU summer-time rule, so the app needs no time-zone database on any platform.
 

@@ -8,8 +8,8 @@ The timetable and simulation engine of Milano Transit Simulator, in pure Dart (n
 | `calendar.dart` | `CivilDate`, Easter and Milan holidays, day types, **Milan wall clock (CET/CEST) without a time-zone database** | `js/utils.js` |
 | `geo.dart` | Haversine distance, bearing, `jsRound`, `Place` and `PlaceRegistry` | `js/utils.js` |
 | `synthetic.dart` | Readers of `js/data/*.js` and the synthetic scheduler (service levels → trips) | `js/scheduler.js` |
-| `gtfs.dart` | Reader of the GTFS datasets (format v1, built by `scripts/build_gtfs.py`), coverage rule (`coverage_start` ≤ date ≤ `coverage_end`), trips of a service day, polylines | — |
-| `schedule.dart` | `ScheduleComposer`: for each line and day, GTFS when it covers the date, otherwise synthetic (ADR 0004); night lines always under their public name (`125` in the open data → `N25`) | — |
+| `gtfs.dart` | Reader of the GTFS datasets (format v1, built by `scripts/build_gtfs.py`), coverage rule (first date of the feed ≤ date ≤ `coverage_end`, ADR 0006), trips of a service day, polylines | — |
+| `schedule.dart` | `ScheduleComposer`: for each line and day, GTFS when it covers the date, otherwise synthetic; a line missing from a valid feed is not shown (ADR 0004, ADR 0006); night lines always under their public name (`125` in the open data → `N25`) | — |
 | `engine.dart` | `TransitEngine`: vehicle positions and departure boards, with time-bucket and per-place indexes | `js/simulation-engine.js` |
 | `clock.dart` | `SimulationClock`: real-time or manual, speed, pause, wrap at 27:00 | `js/simulation-engine.js` |
 

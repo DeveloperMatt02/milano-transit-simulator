@@ -19,10 +19,20 @@ enum TimetableSource {
 }
 
 class DailySchedule {
-  const DailySchedule({required this.serviceDate, required this.dayType, required this.trips, required this.sources});
+  const DailySchedule({
+    required this.serviceDate,
+    required this.dayType,
+    required this.trips,
+    required this.sources,
+    this.feedCoversDate = false,
+  });
 
   final CivilDate serviceDate;
   final DayType dayType;
+
+  /// A GTFS dataset is valid on [serviceDate]: estimated lines get a notice each. Otherwise
+  /// (no dataset, date outside it) the whole timetable is estimated: one notice for the app.
+  final bool feedCoversDate;
 
   /// Sorted by start time.
   final List<Trip> trips;
@@ -88,6 +98,10 @@ class ScheduleComposer {
 
     final gtfsToday = <String>{};
     final gtfsTomorrow = <String>{};
+    final feedValid = feed != null && feed.isValidOn(serviceDate);
+    // ADR 0004: with a valid feed that lists all its routes, a line missing from it does not
+    // run (e.g. lines of the 2024-25 open data that no longer exist).
+    final feedListsLines = feedValid && feed.listsAllRoutes;
     if (feed != null) {
       final tomorrow = serviceDate.addDays(1);
       for (final line in wanted) {
@@ -106,6 +120,8 @@ class ScheduleComposer {
       final syntheticId = _syntheticIdOf[line] ?? line;
       if (gtfsToday.contains(line)) {
         sources[line] = TimetableSource.gtfs;
+      } else if (feedListsLines && feed.route(line) == null) {
+        sources[line] = TimetableSource.none;
       } else if (synthetic.metro.lines.containsKey(line)) {
         sources[line] = TimetableSource.synthetic;
         final all = _metroCache.putIfAbsent(dayType, () => synthetic.generateMetroSchedule(dayType));
@@ -122,6 +138,7 @@ class ScheduleComposer {
       dayType: dayType,
       trips: sortTripsByStart(trips),
       sources: sources,
+      feedCoversDate: feedValid,
     );
   }
 }

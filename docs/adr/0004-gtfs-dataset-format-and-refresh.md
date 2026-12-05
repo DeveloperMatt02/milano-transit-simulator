@@ -1,6 +1,6 @@
 # ADR 0004 · GTFS dataset format, per-route fallback and refresh
 
-**Status:** Accepted (2026-10-10). Refines [ADR 0002](0002-gtfs-primary-data-source.md) with what the real feed (version 423) showed in F1.
+**Status:** Accepted (2026-10-10). Refines [ADR 0002](0002-gtfs-primary-data-source.md) with what the real feed (version 423) showed in F1. Point 1 (fallback rule) refined by [ADR 0006](0006-fallback-rule-per-line-and-day.md), which closes its open point.
 
 ## Context
 

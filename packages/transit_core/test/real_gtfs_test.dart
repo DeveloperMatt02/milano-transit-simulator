@@ -86,5 +86,25 @@ void main() {
         expect(dataset.covers(line, buildDay), isFalse, reason: line);
       }
     });
+
+    test('lines without data: missing from the feed, or past their coverage with no estimate (ADR 0004)', () {
+      expect(dataset.listsAllRoutes, isTrue);
+      final day = composer.compose(buildDay);
+      expect(day.feedCoversDate, isTrue);
+      final syntheticIds = {...newScheduler().metro.lines.keys, ...surfaceNetwork.lines.keys.map(canonicalLineId)};
+      for (final MapEntry(key: line, value: source) in day.sources.entries) {
+        if (source != TimetableSource.none) continue;
+        if (dataset.route(line) != null) {
+          expect(dataset.covers(line, buildDay), isFalse, reason: line);
+          expect(syntheticIds.contains(line), isFalse, reason: line);
+        }
+      }
+    });
+
+    test('no route of the feed uses an AMAT night-line number (canonicalLineId would redirect it)', () {
+      for (final r in dataset.routes) {
+        expect(syntheticLineAliases.containsKey(r.name), isFalse, reason: r.name);
+      }
+    });
   }, skip: _dir == null ? 'set GTFS_DIR to a data/gtfs directory to run' : false);
 }

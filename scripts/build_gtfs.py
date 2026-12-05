@@ -17,7 +17,7 @@ timetable compactly:
 
 Output files (format version 1, documented in docs/TECHNICAL_DESIGN.md §9):
 
-* ``network.json``   stops, metro stations, routes (with ``coverage_start``/``coverage_end``), patterns
+* ``network.json``   stops, metro stations, every route of the feed (with ``coverage_start``/``coverage_end``), patterns
 * ``timetable.json`` window, services, profiles, trips (columnar)
 * ``shapes.json``    simplified route geometry as encoded polylines
 * ``meta.json``      feed version and validity, counts, warnings, attribution
@@ -25,7 +25,7 @@ Output files (format version 1, documented in docs/TECHNICAL_DESIGN.md §9):
 ``coverage_start`` and ``coverage_end`` are the first and last dates for which the feed has
 trips of that route. The feed expires by mode at different dates (e.g. surface lines before
 the metro), so the app decides route by route and day by day whether to use these times or
-the synthetic scheduler (ADR 0002, ADR 0004). The window is at most ``MAX_WINDOW_DAYS`` long,
+the synthetic scheduler (ADR 0002, ADR 0004, ADR 0006). The window is at most ``MAX_WINDOW_DAYS`` long,
 so the service bit masks stay exact integers in JavaScript (53 bits).
 
 Usage::
@@ -553,7 +553,11 @@ def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro
         })
 
     # Routes, shapes, patterns, profiles, services, trips — all in a deterministic order.
-    route_ids = sorted({p[0] for p in patterns_used}, key=lambda r: (MODE_ORDER[modes[r]], natural_key(_route_name(routes[r], modes[r]))))
+    # Every route with a date of service in the feed, also those without trips in the window:
+    # the app tells a route past its coverage (estimated times) from one that is not in the
+    # feed at all (not shown), ADR 0004.
+    route_ids = sorted(set(coverage_end) | {p[0] for p in patterns_used},
+                       key=lambda r: (MODE_ORDER[modes[r]], natural_key(_route_name(routes[r], modes[r]))))
     route_index = {route_id: i for i, route_id in enumerate(route_ids)}
     routes_out = []
     for route_id in route_ids:
@@ -647,7 +651,8 @@ def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro
         "attribution": ATTRIBUTION,
     }
     return {
-        "network": {"version": FORMAT_VERSION, "stops": stops_out, "stations": stations_out, "routes": routes_out, "patterns": patterns_out},
+        "network": {"version": FORMAT_VERSION, "all_routes": True, "stops": stops_out, "stations": stations_out,
+                    "routes": routes_out, "patterns": patterns_out},
         "timetable": {
             "version": FORMAT_VERSION,
             "window": {"start": start.isoformat(), "days": days},

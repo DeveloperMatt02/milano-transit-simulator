@@ -82,15 +82,52 @@ void main() {
       });
     });
 
-    test('before a route coverage start the line falls back to the synthetic timetable', () {
-      final late = ScheduleComposer(
+    test('before the feed starts every line falls back to the synthetic timetable', () {
+      final fresh = ScheduleComposer(
         synthetic: scheduler,
         gtfs: fixtureDataset(
-          editNetwork: (n) => ((n['routes'] as List<dynamic>)[1] as Map<String, dynamic>)['coverage_start'] = '2026-10-06',
+          editNetwork: (n) {
+            for (final r in n['routes'] as List<dynamic>) {
+              (r as Map<String, dynamic>)['coverage_start'] = '2026-10-06';
+            }
+          },
         ),
       );
-      expect(late.compose(monday, lines: ['15']).sources['15'], TimetableSource.synthetic);
-      expect(late.compose(CivilDate(2026, 10, 6), lines: ['15']).sources['15'], TimetableSource.gtfs);
+      final before = fresh.compose(monday, lines: ['M1', '15', '94']);
+      expect(before.feedCoversDate, isFalse);
+      expect(before.sources.values.toSet(), {TimetableSource.synthetic});
+      final first = fresh.compose(CivilDate(2026, 10, 6), lines: ['M1', '15']);
+      expect(first.feedCoversDate, isTrue);
+      expect(first.sources.values.toSet(), {TimetableSource.gtfs});
+    });
+
+    test('a line missing from a valid feed is not shown (ADR 0004)', () {
+      // 94 is in the 2024-25 open data but not in the feed.
+      final day = composer.compose(monday, lines: ['94', 'M1']);
+      expect(day.feedCoversDate, isTrue);
+      expect(day.sources, {'94': TimetableSource.none, 'M1': TimetableSource.gtfs});
+      expect(day.estimatedLines, isEmpty);
+      expect(day.trips.where((t) => t.lineId == '94'), isEmpty);
+    });
+
+    test('outside the feed, a line missing from it is estimated like every other line', () {
+      final day = composer.compose(CivilDate(2026, 10, 12), lines: ['94']);
+      expect(day.feedCoversDate, isFalse);
+      expect(day.sources['94'], TimetableSource.synthetic);
+    });
+
+    test('a dataset that lists only the routes of the window cannot hide lines', () {
+      final old = ScheduleComposer(
+        synthetic: scheduler,
+        gtfs: fixtureDataset(editNetwork: (n) => n.remove('all_routes')),
+      );
+      expect(old.compose(monday, lines: ['94']).sources['94'], TimetableSource.synthetic);
+    });
+
+    test('without GTFS the whole timetable is estimated', () {
+      final day = ScheduleComposer(synthetic: scheduler).compose(monday, lines: ['M1']);
+      expect(day.feedCoversDate, isFalse);
+      expect(day.estimatedLines, ['M1']);
     });
 
     test('GTFS places win over synthetic ones with the same id', () {

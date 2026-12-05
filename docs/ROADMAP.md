@@ -13,8 +13,8 @@ Decisions: [ADR index](adr/README.md) · Starting point: [F0 baseline review](re
 | **F0** Foundations | ADRs, roadmap, baseline review, engine benchmark, dev setup guide | Node + Python (here) | ✅ Done |
 | **F1** GTFS data pipeline | `build_gtfs.py`: patterns + time profiles + calendars + simplified shapes; metro stops matched to the JS network stations (the 125 stations are a cross-check in the real-feed test); size budget test; fixture mini-GTFS tests; scheduled refresh workflow; deploy gated on tests; SRI on CDN resources | Python (here), workflow on GitHub | ✅ Done |
 | **F2** Flutter + MapLibre spike (go/no-go) | Metro network + animated vehicles on web and Android against the criteria in ADR 0001 (300 must pass, 3,000 measured); compare `maplibre_gl` and `maplibre`; ADR 0005 with the numbers | GitHub Actions builds, author's OnePlus Nord 4 ([archived](benchmarks/f2-map-spike/README.md)) | ✅ Done — `maplibre_gl` ([ADR 0005](adr/0005-map-library-maplibre-gl.md)) |
-| **F3** Dart core | `packages/transit_core`: time model, calendar, synthetic scheduler, GTFS model, simulation with time-bucket and stop indexes; **parity tests** against the JS engine on shared fixtures; engine time budget asserted in CI | `dart test` (PC + CI) | 🔍 In review ([review](reviews/F3-dart-core-review.md)) |
-| **F4** Flutter app, feature parity | Install [Impeccable](https://impeccable.style/docs/) on the author's PC at the start of F4 for UI audits; map layers, themes, IT/EN, bottom sheets, departure boards, vehicle tracking, time travel, search, settings, accessibility; unit, widget and golden tests | PC + CI | — |
+| **F3** Dart core | `packages/transit_core`: time model, calendar, synthetic scheduler, GTFS model, simulation with time-bucket and stop indexes; **parity tests** against the JS engine on shared fixtures; engine time budget asserted in CI | `dart test` (PC + CI) | ✅ Approved 2026-12-05 ([review](reviews/F3-dart-core-review.md)) |
+| **F4** Flutter app, feature parity | Install [Impeccable](https://impeccable.style/docs/) on the author's PC at the start of F4 for UI audits; map layers, themes, IT/EN, bottom sheets, departure boards, vehicle tracking, time travel, search, settings, accessibility; unit, widget and golden tests | PC + CI | 🚧 In progress (`f4-flutter-app`) |
 | **F5** Distribution | Web on Pages (Flutter at `/`, Lite at `/lite/` with deprecation banner); Android APK/AAB signed in CI; iOS unsigned build on macOS runner | GitHub Actions | — |
 | **F6** New features | Surface routes along streets (GTFS shapes); frequency heat-map per segment and hour; journey planner between two stops (Connection Scan Algorithm); suburban S lines if a Trenord feed is usable; M5 Monza extension when it opens | PC + CI | — |
 | **F7** Clean-up | README, ARCHITECTURE and TECHNICAL_DESIGN rewritten for the Flutter app; Lite removal date set | — | — |
@@ -30,6 +30,7 @@ Every phase ends with: tests green, an independent code review, docs updated, an
 | 2026-10-10 | JS app kept as deprecated "Lite" with a banner pointing to the Flutter app, removed later ([ADR 0003](adr/0003-js-lite-deprecation.md)) |
 | 2026-10-10 | GTFS fallback per route and day, compact format v1, datasets rebuilt by CI and not committed, refresh twice a week ([ADR 0004](adr/0004-gtfs-dataset-format-and-refresh.md)) |
 | 2026-10-11 | Map library `maplibre_gl` 0.27; both candidates passed 300 vehicles at 60 fps, `maplibre` 0.3.6 fails in R8 release builds; viewport culling required for the whole network; Flutter pinned to 3.47.7 ([ADR 0005](adr/0005-map-library-maplibre-gl.md)) |
+| 2026-12-05 | F3 approved after the [independent review](reviews/F3-dart-core-review.md). Fallback rule per line and day decided: estimate what the feed does not cover, hide lines missing from a valid feed, coverage from the first date of the feed, partial nights accepted, notice wording with the 2024-25 vintage ([ADR 0006](adr/0006-fallback-rule-per-line-and-day.md)) |
 | 2026-10-12 | Dart core in `packages/transit_core`: JS parity on recorded output, GTFS/synthetic composition per line and day, indexed engine, Milan time without a tz database; F2 spike archived in `docs/benchmarks/` |
 | 2026-10-10 | Development on Fedora Linux without a Mac: iOS built in CI only. F2 compiled by GitHub Actions and tested on the author's OnePlus Nord 4; Flutter installed locally before F3 ([DEV_SETUP](DEV_SETUP.md)) |
 
@@ -37,9 +38,9 @@ Every phase ends with: tests green, an independent code review, docs updated, an
 
 | Raised | Point | When to revisit |
 | --- | --- | --- |
-| 2026-10-10 | Fallback rule per route and day (`coverage_end`) accepted "for now": revisit with the author — partial-day coverage, wording of the "estimated times" notice, whether to hide instead of estimate | After F3, before the Flutter UI shows it |
 | 2026-10-10 | Scheduled GTFS refresh stops after 60 days without repository activity (GitHub rule for public repos): decide on a keep-alive or a reminder | Before F5 |
 | 2026-10-10 | Install Impeccable (`npx impeccable install`, then `/impeccable init`) for the UI work | Start of F4 (and for the Lite deprecation banner in F5) |
+| 2026-12-05 | 4 October as a national holiday from 2026 ([F3 review L5](reviews/F3-dart-core-review.md)): verify the law and ATM's timetable that day, then add it to the calendar (Dart and JS together, parity) | Before 2027-10-04 (2026-10-04 was a Sunday) |
 
 ## Known constraints
 

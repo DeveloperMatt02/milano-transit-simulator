@@ -73,7 +73,9 @@ class GtfsRoute {
   final TransitMode mode;
   final String? color;
 
-  /// First date with trips in the feed (optional in format v1).
+  /// First date with trips of this route in the feed (optional in format v1). Informational:
+  /// coverage starts on the first date of the whole feed ([GtfsDataset.feedStart]), so a route
+  /// with sparse service has no service before its first run instead of estimated times.
   final CivilDate? coverageStart;
 
   /// Last date with trips in the feed; after it the synthetic timetable is used (ADR 0004).
@@ -126,8 +128,11 @@ class GtfsDataset {
     required this.shapes,
     required this.shapePrecision,
     required this.meta,
+    required this.listsAllRoutes,
   }) : _routesByName = {for (var i = 0; i < routes.length; i++) routes[i].name: i},
-       _stationNames = {for (final s in stations) s.id: s.name};
+       _stationNames = {for (final s in stations) s.id: s.name},
+       feedStart = _minDate(routes.map((r) => r.coverageStart)),
+       feedEnd = _maxDate(routes.map((r) => r.coverageEnd));
 
   /// Parses the JSON documents (already decoded) of `network.json`, `timetable.json` and,
   /// optionally, `shapes.json` and `meta.json`.
@@ -213,6 +218,7 @@ class GtfsDataset {
       shapes: [for (final s in (shapes?['shapes'] as List<dynamic>? ?? const <dynamic>[])) s as String],
       shapePrecision: (shapes?['precision'] as num?)?.toInt() ?? 5,
       meta: meta ?? const {},
+      listsAllRoutes: network['all_routes'] as bool? ?? false,
     );
   }
 
@@ -241,6 +247,18 @@ class GtfsDataset {
   /// Decimal digits of the encoded polylines (`precision` in shapes.json).
   final int shapePrecision;
   final Map<String, dynamic> meta;
+
+  /// `network.routes` lists every route of the feed, also those without trips in the window
+  /// (`all_routes` in network.json). Older datasets list only the routes with trips in the
+  /// window: a missing route may then just be past its coverage.
+  final bool listsAllRoutes;
+
+  /// First date with trips in the feed (earliest `coverage_start`), null in older datasets.
+  final CivilDate? feedStart;
+
+  /// Last date with trips in the feed (latest `coverage_end`).
+  final CivilDate? feedEnd;
+
   final Map<String, int> _routesByName;
   final Map<String, String> _stationNames;
 
@@ -265,12 +283,23 @@ class GtfsDataset {
     return i == null ? null : routes[i];
   }
 
+  /// The feed is the reference for [date]: the date is inside the window and between the first
+  /// and the last date of the feed. Then a line missing from a dataset that [listsAllRoutes]
+  /// does not run (ADR 0004).
+  bool isValidOn(CivilDate date) {
+    if (dayIndex(date) == null) return false;
+    final start = feedStart;
+    final end = feedEnd;
+    return (start == null || date >= start) && (end == null || date <= end);
+  }
+
   /// ADR 0004: GTFS times are authoritative for [routeName] on [date] only when the route is
-  /// in the dataset, the date is inside the window and within the route's coverage bounds.
+  /// in the dataset, the date is inside the window, on or after the first date of the feed
+  /// and not after the route's coverage end.
   bool covers(String routeName, CivilDate date) {
     final r = route(routeName);
     if (r == null || dayIndex(date) == null) return false;
-    final start = r.coverageStart;
+    final start = feedStart;
     final end = r.coverageEnd;
     return (start == null || date >= start) && (end == null || date <= end);
   }
@@ -344,6 +373,22 @@ class GtfsDataset {
 
   /// Decoded geometry of a shape as (lat, lon) points.
   List<(double, double)> shape(int index) => decodePolyline(shapes[index], precision: shapePrecision);
+}
+
+CivilDate? _minDate(Iterable<CivilDate?> dates) {
+  CivilDate? out;
+  for (final d in dates) {
+    if (d != null && (out == null || d < out)) out = d;
+  }
+  return out;
+}
+
+CivilDate? _maxDate(Iterable<CivilDate?> dates) {
+  CivilDate? out;
+  for (final d in dates) {
+    if (d != null && (out == null || d > out)) out = d;
+  }
+  return out;
 }
 
 /// 2^[n] without `<<`, which truncates to 32 bits when compiled to JavaScript.
