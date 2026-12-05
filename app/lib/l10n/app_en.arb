@@ -448,25 +448,25 @@
   "@timelinePresets": {
     "description": "Lite app: timeline.presets"
   },
-  "timelineMorning": "🌅 Morning rush (07:30)",
+  "timelineMorning": "Morning rush (07:30)",
   "@timelineMorning": {
-    "description": "Lite app: timeline.morning"
+    "description": "Lite app: timeline.morning (emoji dropped: an icon goes with it; on the web an emoji would download a colour emoji font)"
   },
-  "timelineAfternoon": "☀️ Afternoon (14:00)",
+  "timelineAfternoon": "Afternoon (14:00)",
   "@timelineAfternoon": {
-    "description": "Lite app: timeline.afternoon"
+    "description": "Lite app: timeline.afternoon (emoji dropped: an icon goes with it; on the web an emoji would download a colour emoji font)"
   },
-  "timelineEvening": "🌇 Evening rush (18:00)",
+  "timelineEvening": "Evening rush (18:00)",
   "@timelineEvening": {
-    "description": "Lite app: timeline.evening"
+    "description": "Lite app: timeline.evening (emoji dropped: an icon goes with it; on the web an emoji would download a colour emoji font)"
   },
-  "timelineNight": "🌌 Evening (23:00)",
+  "timelineNight": "Evening (23:00)",
   "@timelineNight": {
-    "description": "Lite app: timeline.night"
+    "description": "Lite app: timeline.night (emoji dropped: an icon goes with it; on the web an emoji would download a colour emoji font)"
   },
-  "timelineAfterMidnight": "🌙 After midnight (00:30)",
+  "timelineAfterMidnight": "After midnight (00:30)",
   "@timelineAfterMidnight": {
-    "description": "Lite app: timeline.afterMidnight"
+    "description": "Lite app: timeline.afterMidnight (emoji dropped: an icon goes with it; on the web an emoji would download a colour emoji font)"
   },
   "appTitle": "Milano Transit Simulator",
   "statusLoading": "Loading the timetable…",
@@ -512,5 +512,25 @@
         "type": "String"
       }
     }
+  },
+  "timeTravelToday": "Today",
+  "@timeTravelToday": {
+    "description": "Time travel: date shortcut"
+  },
+  "timeTravelTomorrow": "Tomorrow",
+  "@timeTravelTomorrow": {
+    "description": "Time travel: date shortcut"
+  },
+  "timeTravelNextSaturday": "Next Saturday",
+  "@timeTravelNextSaturday": {
+    "description": "Time travel: date shortcut"
+  },
+  "timeTravelNextHoliday": "Next Sunday or holiday",
+  "@timeTravelNextHoliday": {
+    "description": "Time travel: date shortcut"
+  },
+  "timeTravelPickDate": "Pick a date",
+  "@timeTravelPickDate": {
+    "description": "Time travel: calendar button"
   }
 }

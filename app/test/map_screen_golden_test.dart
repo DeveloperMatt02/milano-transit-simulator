@@ -65,6 +65,18 @@ void main() {
         find.byType(MilanoTransitApp),
         matchesGoldenFile('goldens/vehicle_${brightness.name}_${locale.languageCode}.png'),
       );
+
+      // Details closed, real time off: the time travel bar.
+      final container = ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+      container.read(selectionProvider.notifier).select(null);
+      container.read(simControlsProvider.notifier).setRealTime(false);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await expectLater(
+        find.byType(MilanoTransitApp),
+        matchesGoldenFile('goldens/time_travel_${brightness.name}_${locale.languageCode}.png'),
+      );
     });
   }
 }

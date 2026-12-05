@@ -20,6 +20,8 @@ class StatusPanel extends StatelessWidget {
     this.feedVersion,
     this.estimatedLines = const [],
     this.diagnostics,
+    this.realTime,
+    this.onRealTimeChanged,
   });
 
   final double simTime;
@@ -33,6 +35,10 @@ class StatusPanel extends StatelessWidget {
 
   /// Measurements shown on request (tap on the panel).
   final String? diagnostics;
+
+  /// The real-time switch (off: time travel); hidden when [onRealTimeChanged] is null.
+  final bool? realTime;
+  final ValueChanged<bool>? onRealTimeChanged;
 
   static TimetableStatus statusOf(ServiceDay? day) => switch (day) {
     null => TimetableStatus.loading,
@@ -125,6 +131,20 @@ class StatusPanel extends StatelessWidget {
                     l.statusSimulated,
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: p.fg3),
                   ),
+                  if (onRealTimeChanged != null)
+                    MergeSemantics(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l.headerRealtime,
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.fg),
+                            ),
+                          ),
+                          Switch(value: realTime ?? true, onChanged: onRealTimeChanged, activeTrackColor: p.accent),
+                        ],
+                      ),
+                    ),
                   if (diagnostics != null) ...[
                     const SizedBox(height: 6),
                     Text(

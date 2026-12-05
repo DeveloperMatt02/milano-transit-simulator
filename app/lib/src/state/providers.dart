@@ -175,3 +175,61 @@ class SelectionNotifier extends Notifier<Selection?> {
 
   void select(Selection? selection) => state = selection;
 }
+
+/// What the simulation controls show: real time, or manual time with play/pause and a speed.
+/// The clock itself ([clockProvider]) is advanced by the map screen's frame loop.
+class SimControls {
+  const SimControls({required this.realTime, required this.playing, required this.speed});
+
+  final bool realTime;
+  final bool playing;
+  final double speed;
+}
+
+final simControlsProvider = NotifierProvider<SimControlsNotifier, SimControls>(SimControlsNotifier.new);
+
+class SimControlsNotifier extends Notifier<SimControls> {
+  SimulationClock get _clock => ref.read(clockProvider);
+
+  @override
+  SimControls build() => _snapshot();
+
+  SimControls _snapshot() =>
+      SimControls(realTime: _clock.isRealTime, playing: _clock.isPlaying, speed: _clock.isRealTime ? 1 : _clock.speed);
+
+  void _refresh() {
+    state = _snapshot();
+    ref.read(simTimeProvider.notifier).set(_clock.simTime);
+  }
+
+  /// Back to real time follows Milan's clock and today's service date; leaving it keeps the
+  /// current time, paused nowhere: it plays at 1×.
+  void setRealTime(bool on) {
+    _clock.setRealTimeMode(on);
+    if (on) ref.read(serviceDateProvider.notifier).set(_clock.milanNow.serviceDate);
+    _refresh();
+  }
+
+  void setPlaying(bool playing) {
+    _clock.setPlaying(playing);
+    _refresh();
+  }
+
+  void setSpeed(double speed) {
+    _clock.setSpeed(speed);
+    _refresh();
+  }
+
+  /// Jumps to a time of the current service date (manual mode).
+  void setTime(num serviceSeconds) {
+    _clock.setTime(serviceSeconds);
+    _refresh();
+  }
+
+  /// Moves to another service date, at the same time of day (manual mode).
+  void setDate(CivilDate date) {
+    if (_clock.isRealTime) _clock.setTime(_clock.simTime);
+    ref.read(serviceDateProvider.notifier).set(date);
+    _refresh();
+  }
+}

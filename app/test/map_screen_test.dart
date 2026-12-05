@@ -11,6 +11,7 @@ import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/ui/detail_sheet.dart';
 import 'package:milano_transit/src/ui/line_badge.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
+import 'package:milano_transit/src/ui/timeline_bar.dart';
 import 'package:transit_core/transit_core.dart';
 
 import 'support/fakes.dart';
@@ -22,13 +23,14 @@ Future<FakeMap> _pumpApp(
   required DateTime now,
   GtfsLoad? gtfs,
   DateTime Function()? clock,
+  double Function()? monotonicMs,
 }) async {
   final map = FakeMap();
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        clockProvider.overrideWithValue(SimulationClock(now: clock ?? () => now, monotonicMs: () => 0)),
+        clockProvider.overrideWithValue(SimulationClock(now: clock ?? () => now, monotonicMs: monotonicMs ?? () => 0)),
         syntheticFilesProvider.overrideWithValue(AsyncData(syntheticFiles())),
         gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
@@ -264,6 +266,45 @@ void main() {
       }
       expect(find.byType(VehicleDetails), findsNothing);
     });
+  });
+
+  testWidgets('time travel: real time off, next Saturday, a scenario, 60×, back to real time', (tester) async {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final en = lookupAppLocalizations(const Locale('en'));
+    var monotonic = 0.0;
+    await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), monotonicMs: () => monotonic);
+    expect(find.byType(Slider), findsNothing);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Slider), findsOneWidget);
+
+    await tester.tap(find.text(en.timeTravelNextSaturday));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sat 12 Dec 2026 · SATURDAY'), findsOneWidget);
+
+    await tester.tap(find.text(en.timelineMorning));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('07:30:00'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButton<double>));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('60×').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    monotonic += 10000; // ten seconds at 60×: ten minutes
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('07:40:00'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(TimelineBar), findsOneWidget); // present, empty in real time
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+    expect(find.text('08:00:00'), findsOneWidget);
   });
 
   testWidgets('at 03:00 the next service date is loaded', (tester) async {

@@ -14,6 +14,7 @@ import '../state/providers.dart';
 import '../theme/noorda.dart';
 import 'detail_sheet.dart';
 import 'status_panel.dart';
+import 'timeline_bar.dart';
 
 /// The map with the metro network and its vehicles moving, and the status panel on top.
 class MapScreen extends ConsumerStatefulWidget {
@@ -41,9 +42,12 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   /// Edges of the map covered by panels: the status panel at the top left; the details on the
   /// right (wide) or in the lower half (phone). Computed when needed, not at build time: the
   /// first camera move comes in the frame after the selection, before the next build.
-  EdgeInsets _covered({required bool details}) => _mapSize.width >= sidePanelMinWidth
-      ? EdgeInsets.only(right: details ? 380 + 24 : 0)
-      : EdgeInsets.only(top: 150, bottom: details ? _mapSize.height * 0.45 : 0);
+  EdgeInsets _covered({required bool details}) {
+    final timeline = ref.read(simControlsProvider).realTime ? 0.0 : 280.0;
+    return _mapSize.width >= sidePanelMinWidth
+        ? EdgeInsets.only(right: details ? 380 + 24 : 0, bottom: timeline)
+        : EdgeInsets.only(top: 180, bottom: details ? _mapSize.height * 0.45 : timeline);
+  }
 
   @override
   void initState() {
@@ -192,6 +196,15 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
                 ),
               ),
             ),
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: const TimelineBar()),
+                ),
+              ),
+            ),
             const Positioned.fill(child: DetailSheet()),
           ],
         ),
@@ -217,6 +230,8 @@ class _Status extends ConsumerWidget {
         date: date,
         status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
         feedVersion: value?.feedVersion,
+        realTime: ref.watch(simControlsProvider).realTime,
+        onRealTimeChanged: ref.read(simControlsProvider.notifier).setRealTime,
         estimatedLines: value == null || !value.schedule.feedCoversDate
             ? const []
             : [
