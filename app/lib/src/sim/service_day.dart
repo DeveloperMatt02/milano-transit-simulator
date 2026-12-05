@@ -48,6 +48,7 @@ class ServiceDay {
     this.lineModes = const {},
     required this.buildTime,
     this.feedVersion,
+    this.feedAttribution,
     this.gtfsError,
   });
 
@@ -68,6 +69,9 @@ class ServiceDay {
 
   /// GTFS release (`426`), when a dataset was loaded.
   final String? feedVersion;
+
+  /// Attribution of the GTFS dataset, as its meta.json words it (CC BY).
+  final String? feedAttribution;
 
   /// Why the GTFS dataset could not be read (the day then uses the estimated timetable).
   final String? gtfsError;
@@ -156,6 +160,7 @@ ServiceDay buildServiceDay(DayRequest request) {
           MetroStationShape(place: place, lines: [...station.lines.where(drawnIds.contains)]),
     ],
     feedVersion: dataset == null ? null : (feed is Map<String, dynamic> ? '${feed['version']}' : '?'),
+    feedAttribution: dataset?.meta['attribution'] as String?,
     gtfsError: gtfsError,
     buildTime: watch.elapsed,
   );

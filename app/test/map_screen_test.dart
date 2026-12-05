@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/l10n/app_localizations.dart';
 import 'package:milano_transit/src/app.dart';
 import 'package:milano_transit/src/data/gtfs_repository.dart';
+import 'package:milano_transit/src/data/preferences.dart';
 import 'package:milano_transit/src/map/geojson.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/ui/detail_sheet.dart';
+import 'package:milano_transit/src/ui/settings_screen.dart';
 import 'package:milano_transit/src/ui/line_badge.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:milano_transit/src/ui/timeline_bar.dart';
@@ -24,6 +26,7 @@ Future<FakeMap> _pumpApp(
   GtfsLoad? gtfs,
   DateTime Function()? clock,
   double Function()? monotonicMs,
+  Preferences? preferences,
 }) async {
   final map = FakeMap();
   await tester.pumpWidget(
@@ -35,6 +38,7 @@ Future<FakeMap> _pumpApp(
         gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
         transitMapBuilderProvider.overrideWithValue(map.builder),
+        if (preferences != null) preferencesProvider.overrideWithValue(preferences),
       ],
       child: const MilanoTransitApp(),
     ),
@@ -358,6 +362,55 @@ void main() {
       await search(tester, 'zzzz');
       expect(find.text(en.stationsNoResults), findsOneWidget);
     });
+  });
+
+  testWidgets('settings: Noorda dark and English, saved; about with the dataset attribution; licences', (tester) async {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.localesTestValue = const [Locale('it')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final it = lookupAppLocalizations(const Locale('it'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    final prefs = MemoryPreferences();
+    await _pumpApp(
+      tester,
+      now: DateTime.utc(2026, 10, 6, 8),
+      gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache),
+      preferences: prefs,
+    );
+
+    await tester.tap(find.byTooltip(it.settingsOpen));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await tester.tap(find.text(it.themeNoordaDark));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.byType(SettingsScreen))).brightness, Brightness.dark);
+    expect(prefs.get(Preferences.themeKey), 'noorda-dark');
+
+    await tester.tap(find.text(it.languageEnglish));
+    await tester.pumpAndSettle();
+    expect(find.text(en.settingsTitle), findsOneWidget);
+    expect(prefs.get(Preferences.languageKey), 'en');
+
+    await tester.scrollUntilVisible(find.text(en.aboutLicenses), 200);
+    expect(find.text(en.aboutDisclaimer), findsOneWidget);
+    expect(find.text('Timetables: Comune di Milano / AMAT, GTFS feed (CC BY)'), findsOneWidget);
+    expect(find.text(en.statusOfficialRelease('999')), findsOneWidget);
+    await tester.tap(find.text(en.aboutLicenses));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+  });
+
+  testWidgets('a saved choice is applied at start-up', (tester) async {
+    await _pumpApp(
+      tester,
+      now: DateTime.utc(2026, 12, 9, 7),
+      preferences: MemoryPreferences({'mts.theme': 'noorda-dark', 'mts.lang': 'it'}),
+    );
+    expect(Theme.of(tester.element(find.byType(StatusPanel))).brightness, Brightness.dark);
+    expect(find.text('mer 9 dic 2026 · FERIALE'), findsOneWidget);
   });
 
   testWidgets('at 03:00 the next service date is loaded', (tester) async {

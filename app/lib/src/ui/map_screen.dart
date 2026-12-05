@@ -15,6 +15,7 @@ import '../theme/noorda.dart';
 import '../../l10n/app_localizations.dart';
 import 'detail_sheet.dart';
 import 'place_search.dart';
+import 'settings_screen.dart';
 import 'status_panel.dart';
 import 'timeline_bar.dart';
 
@@ -260,6 +261,7 @@ class _Status extends ConsumerWidget {
         status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
         feedVersion: value?.feedVersion,
         onSearch: value == null ? null : () => _openSearch(context, ref, value),
+        onSettings: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
         realTime: ref.watch(simControlsProvider).realTime,
         onRealTimeChanged: ref.read(simControlsProvider.notifier).setRealTime,
         estimatedLines: value == null || !value.schedule.feedCoversDate

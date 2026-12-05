@@ -121,5 +121,14 @@
   "timeTravelNextHoliday": "Prossimo festivo",
   "timeTravelPickDate": "Scegli una data",
   "searchOpen": "Cerca",
-  "searchPlaces": "Cerca stazione o fermata (es. Duomo, Cadorna…)"
+  "searchPlaces": "Cerca stazione o fermata (es. Duomo, Cadorna…)",
+  "aboutTitle": "Informazioni",
+  "aboutDisclaimer": "Le posizioni dei mezzi sono simulate dagli orari, non in tempo reale: ATM non pubblica le posizioni in tempo reale come open data. Progetto indipendente e open source, non affiliato ad ATM S.p.A.",
+  "aboutEstimated": "Orari stimati: livelli di servizio degli open data del Comune di Milano, orario invernale 2024-25 (CC BY 4.0).",
+  "aboutMap": "Mappa di base: OpenFreeMap, © OpenMapTiles, dati © contributori di OpenStreetMap (ODbL).",
+  "aboutSource": "Codice sorgente: github.com/DeveloperMatt02/milano-transit-simulator",
+  "aboutLicenses": "Licenze open source",
+  "languageAuto": "Automatico (lingua del dispositivo)",
+  "languageItalian": "Italiano",
+  "languageEnglish": "English"
 }

@@ -77,6 +77,16 @@ void main() {
         find.byType(MilanoTransitApp),
         matchesGoldenFile('goldens/time_travel_${brightness.name}_${locale.languageCode}.png'),
       );
+
+      // Settings, from the status panel.
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await expectLater(
+        find.byType(MilanoTransitApp),
+        matchesGoldenFile('goldens/settings_${brightness.name}_${locale.languageCode}.png'),
+      );
     });
   }
 }

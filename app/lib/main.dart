@@ -4,13 +4,26 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/app.dart';
+import 'src/data/preferences.dart';
+import 'src/state/providers.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   // The bundled fonts are under the SIL Open Font License: list it with the other licences.
   LicenseRegistry.addLicense(() async* {
     for (final (family, file) in const [('Archivo', 'Archivo-OFL.txt'), ('IBM Plex Mono', 'IBMPlexMono-OFL.txt')]) {
       yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('assets/fonts/$file'));
     }
   });
-  runApp(const ProviderScope(child: MilanoTransitApp()));
+  // Saved theme and language before the first frame (no flash of the default theme). Without a
+  // store (private browsing, storage errors) the choices last for this run only.
+  Preferences preferences;
+  try {
+    preferences = await SharedPreferencesStore.open();
+  } on Object {
+    preferences = MemoryPreferences();
+  }
+  runApp(
+    ProviderScope(overrides: [preferencesProvider.overrideWithValue(preferences)], child: const MilanoTransitApp()),
+  );
 }

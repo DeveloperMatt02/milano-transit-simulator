@@ -23,6 +23,7 @@ class StatusPanel extends StatelessWidget {
     this.realTime,
     this.onRealTimeChanged,
     this.onSearch,
+    this.onSettings,
   });
 
   final double simTime;
@@ -43,6 +44,9 @@ class StatusPanel extends StatelessWidget {
 
   /// Opens the places search; the button is hidden when null.
   final VoidCallback? onSearch;
+
+  /// Opens the settings (style, language, about); the button is hidden when null.
+  final VoidCallback? onSettings;
 
   static TimetableStatus statusOf(ServiceDay? day) => switch (day) {
     null => TimetableStatus.loading,
@@ -115,6 +119,12 @@ class StatusPanel extends StatelessWidget {
                       ),
                       if (onSearch != null)
                         IconButton(tooltip: l.searchOpen, icon: const Icon(Icons.search), onPressed: onSearch),
+                      if (onSettings != null)
+                        IconButton(
+                          tooltip: l.settingsOpen,
+                          icon: const Icon(Icons.settings_outlined),
+                          onPressed: onSettings,
+                        ),
                     ],
                   ),
                   Text(

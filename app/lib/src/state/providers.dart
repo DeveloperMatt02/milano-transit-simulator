@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:transit_core/transit_core.dart';
 
 import '../data/files.dart';
+import '../data/preferences.dart';
 import '../data/gtfs_cache_stub.dart' if (dart.library.io) '../data/gtfs_cache_io.dart';
 import '../data/gtfs_repository.dart';
 import '../sim/place_search.dart';
@@ -112,22 +113,41 @@ class DiagnosticsNotifier extends Notifier<bool> {
 /// The choice is offered and saved by the settings step of F4.
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
+/// The stored values are the Lite app's (`auto`, `noorda-light`, `noorda-dark`).
+const _themeValues = {ThemeMode.system: 'auto', ThemeMode.light: 'noorda-light', ThemeMode.dark: 'noorda-dark'};
+
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
-  ThemeMode build() => ThemeMode.system;
+  ThemeMode build() {
+    final saved = ref.read(preferencesProvider).get(Preferences.themeKey);
+    return _themeValues.entries.where((e) => e.value == saved).firstOrNull?.key ?? ThemeMode.system;
+  }
 
-  void set(ThemeMode mode) => state = mode;
+  void set(ThemeMode mode) {
+    state = mode;
+    unawaited(ref.read(preferencesProvider).set(Preferences.themeKey, _themeValues[mode]));
+  }
 }
 
-/// Language chosen explicitly: `?lang=it` or `?lang=en` on the web, as in the Lite app; the saved
-/// choice arrives with the settings step. Null follows the system, falling back to English.
+/// Stored choices; main() replaces it with the platform store before the first frame.
+final preferencesProvider = Provider<Preferences>((ref) => MemoryPreferences());
+
+/// Language as in the Lite app: `?lang=it` or `?lang=en` on the web, then the saved choice, then
+/// the system (null), falling back to English.
 final localeProvider = NotifierProvider<LocaleNotifier, Locale?>(LocaleNotifier.new);
 
 class LocaleNotifier extends Notifier<Locale?> {
   @override
-  Locale? build() => localeFromQuery(Uri.base);
+  Locale? build() {
+    final saved = ref.read(preferencesProvider).get(Preferences.languageKey);
+    return localeFromQuery(Uri.base) ?? (supportedLanguages.contains(saved) ? Locale(saved!) : null);
+  }
 
-  void set(Locale? locale) => state = locale;
+  /// A language, or null for the device's; saved for the next runs.
+  void set(Locale? locale) {
+    state = locale;
+    unawaited(ref.read(preferencesProvider).set(Preferences.languageKey, locale?.languageCode));
+  }
 }
 
 const supportedLanguages = {'it', 'en'};

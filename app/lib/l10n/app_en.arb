@@ -540,5 +540,41 @@
   "searchPlaces": "Search a station or stop (e.g. Duomo, Cadorna…)",
   "@searchPlaces": {
     "description": "Places search: field hint"
+  },
+  "aboutTitle": "About",
+  "@aboutTitle": {
+    "description": "Settings: aboutTitle"
+  },
+  "aboutDisclaimer": "Vehicle positions are simulated from the timetables, not live: ATM publishes no real-time positions as open data. Independent, open-source project, not affiliated with ATM S.p.A.",
+  "@aboutDisclaimer": {
+    "description": "Settings: aboutDisclaimer"
+  },
+  "aboutEstimated": "Estimated times: service levels of the City of Milan open data, winter 2024–25 (CC BY 4.0).",
+  "@aboutEstimated": {
+    "description": "Settings: aboutEstimated"
+  },
+  "aboutMap": "Base map: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors (ODbL).",
+  "@aboutMap": {
+    "description": "Settings: aboutMap"
+  },
+  "aboutSource": "Source code: github.com/DeveloperMatt02/milano-transit-simulator",
+  "@aboutSource": {
+    "description": "Settings: aboutSource"
+  },
+  "aboutLicenses": "Open-source licences",
+  "@aboutLicenses": {
+    "description": "Settings: aboutLicenses"
+  },
+  "languageAuto": "Automatic (device language)",
+  "@languageAuto": {
+    "description": "Settings: languageAuto"
+  },
+  "languageItalian": "Italiano",
+  "@languageItalian": {
+    "description": "Settings: languageItalian"
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+    "description": "Settings: languageEnglish"
   }
 }
