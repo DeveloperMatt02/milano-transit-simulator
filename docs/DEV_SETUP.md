@@ -68,6 +68,16 @@ The official guide targets [Linux → Android](https://docs.flutter.dev/get-star
 
 Hardware: the Flutter docs list 8 GB of RAM as the minimum (16 GB recommended) and ~11 GB of disk.
 
+### Impeccable (UI design and audits, from F4)
+
+[Impeccable](https://impeccable.style/docs/) adds design skills, agents and a UI anti-pattern detector to Claude Code. It is installed per machine, pinned to a release at least two weeks old:
+
+```bash
+DO_NOT_TRACK=1 npx -y impeccable@4.10.0 install --project --providers=claude
+```
+
+This writes `.claude/skills/impeccable/`, `.claude/agents/impeccable-*.md` and the detector hooks in `.claude/settings.local.json` (all git-ignored). Without `--providers=claude` the installer picks GitHub Copilot because of the `.github/` folder. The product context written by `/impeccable init` is committed: `PRODUCT.md` at the root, and later `DESIGN.md` and `.impeccable/config.json`. The skills it downloads may be newer than the CLI (4.13.2 with CLI 4.10.0 on 2026-12-05).
+
 ## iOS without a Mac
 
 - CI builds the iOS app on a GitHub-hosted macOS runner (unsigned `.app`/`.ipa` as an artifact) to keep the code compiling for iOS.

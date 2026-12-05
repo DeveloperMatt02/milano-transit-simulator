@@ -21,3 +21,10 @@ npm-debug.log*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Impeccable, installed per machine (docs/DEV_SETUP.md); PRODUCT.md, DESIGN.md and
+# .impeccable/config.json are committed
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.claude/settings.local.json
+.impeccable/config.local.json
