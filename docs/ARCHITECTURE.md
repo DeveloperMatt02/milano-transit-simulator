@@ -236,9 +236,10 @@ graph LR
 * **Service day.** `buildServiceDay` parses the files, composes the day line by line (ADR 0006), builds the engine indexes and the metro geometry, using the coordinates the engine uses so vehicles stay on the drawn lines. On Android and iOS it runs in a background isolate, which addresses F3 review L3; the result returns without a copy. The web has no isolates, so there it runs on the main thread. It runs at start-up and when the service date changes.
 * **State (Riverpod 3).** Providers hold the files, the GTFS load, the clock, the service date (a `CivilDate`, so time travel can change the date: F3 review L7) and one service day per date. Vehicle positions are not provider state: a `Ticker` advances the clock every frame and pushes the positions straight to the map. The widgets that show the time rebuild about four times a second, like the Lite app's 250 ms UI refresh.
 * **Map.** The app sees the map through `TransitMapController` (`showNetwork`, `setVehicles`). The maplibre_gl 0.27 adapter is the only file that imports the library, and widget tests use a fake. `VehicleFeed` applies ADR 0005 in plain Dart:
-  - viewport culling with a 20 % margin;
+  - viewport culling with a 20 % margin, only above 500 vehicles: the visible area is known when the camera stops, so below that every vehicle is pushed and none goes missing during a drag;
   - at most 500 points, thinned evenly;
   - one update in flight;
   - every frame while updates fit the frame budget, 10 Hz otherwise.
 * **Diagnostics.** Tapping the status panel shows the build time of the day and the map update figures, for measuring on a phone.
+* **Notices (ADR 0006).** The status panel shows the official timetable with its release, the app-wide notice when the feed is not valid, and the names of the metro lines with estimated times under a valid feed. Lines missing from a valid feed are neither drawn nor animated.
 * **So far:** metro lines, stations and vehicles; clock and notices in English. Themes, IT/EN, sheets, boards, tracking, time travel, search, settings and accessibility follow in this order.
