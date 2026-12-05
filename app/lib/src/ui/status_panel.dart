@@ -9,12 +9,22 @@ enum TimetableStatus { loading, official, estimated, failed }
 /// Clock, service date and where the times come from. Positions are always simulated:
 /// the panel says so (PRODUCT.md, brand commitments). Text in English until IT/EN lands (F4).
 class StatusPanel extends StatelessWidget {
-  const StatusPanel({super.key, required this.simTime, required this.date, required this.status, this.feedVersion});
+  const StatusPanel({
+    super.key,
+    required this.simTime,
+    required this.date,
+    required this.status,
+    this.feedVersion,
+    this.diagnostics,
+  });
 
   final double simTime;
   final CivilDate date;
   final TimetableStatus status;
   final String? feedVersion;
+
+  /// Measurements shown on request (tap on the panel).
+  final String? diagnostics;
 
   static TimetableStatus statusOf(ServiceDay? day) => switch (day) {
     null => TimetableStatus.loading,
@@ -72,6 +82,10 @@ class StatusPanel extends StatelessWidget {
               ],
             ),
             Text('Simulated positions, not live', style: text.labelSmall),
+            if (diagnostics != null) ...[
+              const SizedBox(height: 6),
+              Text(diagnostics!, style: text.labelSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+            ],
           ],
         ),
       ),

@@ -57,6 +57,19 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     if (elapsed - _lastUiUpdate >= const Duration(milliseconds: 250)) {
       _lastUiUpdate = elapsed;
       ref.read(simTimeProvider.notifier).set(clock.simTime);
+      final feed = _feed;
+      if (feed != null && ref.read(diagnosticsProvider)) {
+        ref
+            .read(feedStatsProvider.notifier)
+            .set(
+              FeedStats(
+                shown: feed.lastCount,
+                averageUpdateMs: feed.averageUpdateMs,
+                interval: feed.interval,
+                skipped: feed.skippedBusy,
+              ),
+            );
+      }
     }
     final day = ref.read(serviceDayProvider(ref.read(serviceDateProvider))).value;
     final map = _map;
@@ -102,11 +115,26 @@ class _Status extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(serviceDateProvider);
     final day = ref.watch(serviceDayProvider(date));
-    return StatusPanel(
-      simTime: ref.watch(simTimeProvider),
-      date: date,
-      status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(day.value),
-      feedVersion: day.value?.feedVersion,
+    final value = day.value;
+    final stats = ref.watch(feedStatsProvider);
+    return GestureDetector(
+      onTap: ref.read(diagnosticsProvider.notifier).toggle,
+      child: StatusPanel(
+        simTime: ref.watch(simTimeProvider),
+        date: date,
+        status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
+        feedVersion: value?.feedVersion,
+        diagnostics: !ref.watch(diagnosticsProvider) || value == null
+            ? null
+            : [
+                'day built in ${value.buildTime.inMilliseconds} ms · ${value.schedule.trips.length} trips',
+                if (stats != null)
+                  'map: ${stats.shown} vehicles · update ${stats.averageUpdateMs.toStringAsFixed(1)} ms · '
+                      '${stats.interval == Duration.zero ? 'every frame' : '${stats.interval.inMilliseconds} ms'} · '
+                      '${stats.skipped} frames skipped',
+                if (value.gtfsError != null) 'GTFS error: ${value.gtfsError}',
+              ].join('\n'),
+      ),
     );
   }
 }

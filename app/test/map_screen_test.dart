@@ -51,6 +51,13 @@ void main() {
     final vehicles = map.vehicles.last['features'] as List<Json>;
     expect(vehicles.length, greaterThan(50)); // weekday morning peak, whole metro
     expect({for (final v in vehicles) (v['properties'] as Json)['l']}, everyElement(startsWith('M')));
+
+    // Diagnostics on tap: build time of the day and map update figures.
+    await tester.tap(find.text('08:00:00'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining(RegExp(r'day built in \d+ ms · \d+ trips')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'map: \d+ vehicles · update')), findsOneWidget);
   });
 
   testWidgets('with a valid dataset: official timetable and release', (tester) async {

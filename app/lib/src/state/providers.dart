@@ -66,3 +66,32 @@ class SimTimeNotifier extends Notifier<double> {
 
   void set(double seconds) => state = seconds;
 }
+
+/// Map update figures for the diagnostics line (refreshed with [simTimeProvider]).
+class FeedStats {
+  const FeedStats({required this.shown, required this.averageUpdateMs, required this.interval, required this.skipped});
+
+  final int shown;
+  final double averageUpdateMs;
+  final Duration interval;
+  final int skipped;
+}
+
+final feedStatsProvider = NotifierProvider<FeedStatsNotifier, FeedStats?>(FeedStatsNotifier.new);
+
+class FeedStatsNotifier extends Notifier<FeedStats?> {
+  @override
+  FeedStats? build() => null;
+
+  void set(FeedStats stats) => state = stats;
+}
+
+/// Diagnostics shown under the status panel (tap the panel): for measuring on a phone.
+final diagnosticsProvider = NotifierProvider<DiagnosticsNotifier, bool>(DiagnosticsNotifier.new);
+
+class DiagnosticsNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+}
