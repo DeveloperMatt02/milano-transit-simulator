@@ -61,6 +61,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     final p = _palette;
     await map.addGeoJsonSource('metro-lines', _empty);
     await map.addGeoJsonSource('metro-stations', _empty);
+    await map.addGeoJsonSource('selected-place', _empty);
     await map.addGeoJsonSource('vehicles', _empty);
     await map.addLineLayer(
       'metro-lines',
@@ -114,6 +115,17 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
         ],
       ),
       minzoom: 11,
+      enableInteraction: false,
+    );
+    await map.addCircleLayer(
+      'selected-place',
+      'selected-place',
+      CircleLayerProperties(
+        circleColor: 'rgba(0, 0, 0, 0)',
+        circleRadius: 13,
+        circleStrokeColor: cssHex(p.accent),
+        circleStrokeWidth: 3,
+      ),
       enableInteraction: false,
     );
     await map.addCircleLayer(
@@ -234,6 +246,27 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     await map.animateCamera(
       CameraUpdate.newLatLngZoom(LatLng(centreLat, centreLon), z),
       duration: const Duration(milliseconds: 600),
+    );
+  }
+
+  @override
+  Future<void> markPlace(double? lat, double? lon) async {
+    final map = _map;
+    if (map == null || !_layersAdded) return;
+    await map.setGeoJsonSource(
+      'selected-place',
+      lat == null || lon == null
+          ? _empty
+          : featureCollection([
+              {
+                'type': 'Feature',
+                'geometry': {
+                  'type': 'Point',
+                  'coordinates': [lon, lat],
+                },
+                'properties': <String, Object>{},
+              },
+            ]),
     );
   }
 

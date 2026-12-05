@@ -11,6 +11,9 @@ class FakeMap implements TransitMapController {
   /// Camera moves asked by the app: (lat, lon, zoom, offset).
   final focuses = <(double, double, double?, Offset)>[];
 
+  /// Places ringed (null: cleared).
+  final marks = <(double, double)?>[];
+
   @override
   Future<void> showNetwork({required Json lines, required Json stations}) async => networks.add(lines);
 
@@ -20,6 +23,9 @@ class FakeMap implements TransitMapController {
   @override
   Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero}) async =>
       focuses.add((lat, lon, zoom, offset));
+
+  @override
+  Future<void> markPlace(double? lat, double? lon) async => marks.add(lat == null || lon == null ? null : (lat, lon));
 
   /// Taps the map: what the platform map would report for a tap on [hit].
   void Function(MapHit hit)? tap;

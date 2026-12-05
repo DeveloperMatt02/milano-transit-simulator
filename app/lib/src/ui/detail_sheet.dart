@@ -111,7 +111,7 @@ class _Handle extends StatelessWidget {
   }
 }
 
-/// A metro station: name, lines, the per-line notice of ADR 0006, the departure board.
+/// A metro station or surface stop: name, lines, the per-line notice of ADR 0006, the board.
 class StationDetails extends ConsumerWidget {
   const StationDetails({super.key, required this.placeId});
 
@@ -126,10 +126,14 @@ class StationDetails extends ConsumerWidget {
     for (final s in day?.metroStations ?? const <MetroStationShape>[]) {
       if (s.place.id == placeId) station = s;
     }
+    // A metro station shows its drawn lines; a surface stop the lines that serve it today.
+    final name = station?.place.name ?? day?.engine.places[placeId]?.name ?? '';
+    final lines = station?.lines ?? day?.placeLines[placeId] ?? const <String>[];
+    TransitMode modeOf(String line) => day?.lineModes[line] ?? TransitMode.metro;
     final label = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3);
     final estimated = [
       if (day != null && day.schedule.feedCoversDate)
-        for (final line in station?.lines ?? const <String>[])
+        for (final line in lines)
           if (day.schedule.sources[line] == TimetableSource.synthetic) line,
     ];
     return Column(
@@ -142,7 +146,7 @@ class StationDetails extends ConsumerWidget {
               child: Semantics(
                 header: true,
                 child: Text(
-                  station?.place.name ?? '',
+                  name,
                   style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: p.fg),
                 ),
               ),
@@ -154,9 +158,9 @@ class StationDetails extends ConsumerWidget {
             ),
           ],
         ),
-        if (station != null) ...[
+        if (lines.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final line in station.lines) LineBadge(line)]),
+          Wrap(spacing: 6, runSpacing: 6, children: [for (final line in lines) LineBadge(line, mode: modeOf(line))]),
         ],
         for (final line in estimated)
           Padding(
@@ -164,7 +168,7 @@ class StationDetails extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LineBadge(line, size: 20),
+                LineBadge(line, mode: modeOf(line), size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

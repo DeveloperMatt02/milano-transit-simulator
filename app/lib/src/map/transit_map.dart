@@ -21,6 +21,9 @@ abstract interface class TransitMapController {
   /// Moves the camera so that ([lat], [lon]) shows at [offset] pixels from the centre of the
   /// view (the centre of the area the panels leave free), at [zoom] or at the current zoom.
   Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero});
+
+  /// Rings the selected station or stop (surface stops are not drawn otherwise); null clears it.
+  Future<void> markPlace(double? lat, double? lon);
 }
 
 /// What a tap on the map hit: stations and vehicles near the finger, or nothing.

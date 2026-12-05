@@ -13,6 +13,7 @@ import 'package:transit_core/transit_core.dart';
 import '../data/files.dart';
 import '../data/gtfs_cache_stub.dart' if (dart.library.io) '../data/gtfs_cache_io.dart';
 import '../data/gtfs_repository.dart';
+import '../sim/place_search.dart';
 import '../sim/service_day.dart';
 
 final syntheticFilesProvider = FutureProvider<SyntheticFiles>((ref) => SyntheticFiles.load(rootBundle));
@@ -143,9 +144,12 @@ sealed class Selection {
 }
 
 class StationSelection extends Selection {
-  const StationSelection(this.placeId);
+  const StationSelection(this.placeId, {this.focus = false});
 
   final String placeId;
+
+  /// Move the camera to it (chosen from the search, not tapped on the map). Not part of equality.
+  final bool focus;
 
   @override
   bool operator ==(Object other) => other is StationSelection && other.placeId == placeId;
@@ -233,3 +237,13 @@ class SimControlsNotifier extends Notifier<SimControls> {
     _refresh();
   }
 }
+
+/// The places search of a service date: every station and stop with a trip today.
+final placeIndexProvider = FutureProvider.autoDispose.family<PlaceIndex, CivilDate>((ref, date) async {
+  final day = await ref.watch(serviceDayProvider(date).future);
+  final metro = {for (final s in day.metroStations) s.place.id};
+  return PlaceIndex([
+    for (final MapEntry(key: id, value: lines) in day.placeLines.entries)
+      if (day.engine.places[id] case final place?) PlaceMatch(place: place, lines: lines, metro: metro.contains(id)),
+  ]);
+});

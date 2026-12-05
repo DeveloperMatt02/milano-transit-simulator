@@ -44,6 +44,8 @@ class ServiceDay {
     required this.engine,
     required this.metroLines,
     required this.metroStations,
+    this.placeLines = const {},
+    this.lineModes = const {},
     required this.buildTime,
     this.feedVersion,
     this.gtfsError,
@@ -56,6 +58,13 @@ class ServiceDay {
 
   /// Metro stations with the coordinates the engine uses.
   final List<MetroStationShape> metroStations;
+
+  /// Lines with at least one trip through each place today (stations and stops), in order of
+  /// first appearance: the badges of a board and the places search can offer.
+  final Map<String, List<String>> placeLines;
+
+  /// Mode of each line running today (badge colours of surface lines).
+  final Map<String, TransitMode> lineModes;
 
   /// GTFS release (`426`), when a dataset was loaded.
   final String? feedVersion;
@@ -116,6 +125,16 @@ ServiceDay buildServiceDay(DayRequest request) {
   ];
   final drawnIds = {for (final line in drawn) line.id};
   final feed = dataset?.meta['feed'];
+  final placeLines = <String, List<String>>{};
+  final lineModes = <String, TransitMode>{};
+  for (final trip in schedule.trips) {
+    lineModes[trip.lineId] = trip.mode;
+    for (final stop in trip.stopIds) {
+      final lines = placeLines.putIfAbsent(stop, () => <String>[]);
+      if (!lines.contains(trip.lineId)) lines.add(trip.lineId);
+    }
+  }
+
   return ServiceDay(
     date: request.date,
     schedule: schedule,
@@ -129,6 +148,8 @@ ServiceDay buildServiceDay(DayRequest request) {
           ],
         ),
     ],
+    placeLines: placeLines,
+    lineModes: lineModes,
     metroStations: [
       for (final station in metro.stations.values)
         if (places[station.id] case final place? when station.lines.any(drawnIds.contains))

@@ -307,6 +307,59 @@ void main() {
     expect(find.text('08:00:00'), findsOneWidget);
   });
 
+  group('search', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+
+    Future<FakeMap> search(WidgetTester tester, String query) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+      await tester.tap(find.byTooltip(en.searchOpen));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump(const Duration(milliseconds: 300));
+      return map;
+    }
+
+    testWidgets('a station found by name opens its board; the camera goes there and rings it', (tester) async {
+      final map = await search(tester, 'duomo');
+      await tester.tap(find.text('Duomo').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(StationDetails), findsOneWidget);
+      expect(find.text('Duomo'), findsOneWidget);
+      expect(map.focuses.last.$3, 15);
+      expect(map.marks.last, isNotNull);
+
+      await tester.tap(find.byTooltip(en.panelClose));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(map.marks.last, isNull);
+    });
+
+    testWidgets('surface stops too: the board of a stop that the map does not draw', (tester) async {
+      await search(tester, 'cadorna');
+      final tiles = find.byType(ListTile);
+      expect(tiles, findsAtLeastNWidgets(2));
+      // First the metro station, then surface stops.
+      expect(find.descendant(of: tiles.first, matching: find.text('Cadorna')), findsOneWidget);
+      await tester.tap(tiles.at(1));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(StationDetails), findsOneWidget);
+      expect(find.text(en.panelDepartures), findsOneWidget);
+    });
+
+    testWidgets('no match: the Lite app message', (tester) async {
+      await search(tester, 'zzzz');
+      expect(find.text(en.stationsNoResults), findsOneWidget);
+    });
+  });
+
   testWidgets('at 03:00 the next service date is loaded', (tester) async {
     var now = DateTime.utc(2026, 12, 10, 1, 59, 59); // 02:59:59 on the 10th: service day of the 9th
     final map = FakeMap();

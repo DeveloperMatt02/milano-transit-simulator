@@ -532,5 +532,13 @@
   "timeTravelPickDate": "Pick a date",
   "@timeTravelPickDate": {
     "description": "Time travel: calendar button"
+  },
+  "searchOpen": "Search",
+  "@searchOpen": {
+    "description": "Places search: button tooltip"
+  },
+  "searchPlaces": "Search a station or stop (e.g. Duomo, Cadorna…)",
+  "@searchPlaces": {
+    "description": "Places search: field hint"
   }
 }

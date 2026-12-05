@@ -12,7 +12,9 @@ import '../map/vehicle_feed.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import '../../l10n/app_localizations.dart';
 import 'detail_sheet.dart';
+import 'place_search.dart';
 import 'status_panel.dart';
 import 'timeline_bar.dart';
 
@@ -39,6 +41,10 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   Size _mapSize = Size.zero;
   String? _trackedFocused;
 
+  /// The place ringed on the map, and the one the camera was moved to after a search.
+  String? _marked;
+  String? _placeFocused;
+
   /// Edges of the map covered by panels: the status panel at the top left; the details on the
   /// right (wide) or in the lower half (phone). Computed when needed, not at build time: the
   /// first camera move comes in the frame after the selection, before the next build.
@@ -63,6 +69,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
 
   void _onReady(TransitMapController map) {
     _map = map;
+    _marked = null; // a new map (or style) has no ring yet
     _feed = VehicleFeed(map.setVehicles);
     _networkShown = null;
   }
@@ -117,6 +124,25 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     }
   }
 
+  /// Rings the selected station or stop; after a search, moves the camera to it (zoom 15, in the
+  /// area the details leave free), as the Lite app's station list does.
+  void _markSelectedPlace(TransitMapController map, ServiceDay day, Selection? selection) {
+    final id = selection is StationSelection ? selection.placeId : null;
+    if (id == null) _placeFocused = null;
+    if (id != _marked) {
+      _marked = id;
+      final place = id == null ? null : day.engine.places[id];
+      unawaited(map.markPlace(place?.lat, place?.lon));
+    }
+    if (selection is StationSelection && selection.focus && _placeFocused != id) {
+      _placeFocused = id;
+      final place = day.engine.places[selection.placeId];
+      if (place != null) {
+        unawaited(map.focus(place.lat, place.lon, zoom: 15, offset: uncoveredCentreOffset(_covered(details: true))));
+      }
+    }
+  }
+
   /// Every frame: advance the clock, follow the service date, push the positions.
   void _onFrame(Duration elapsed) {
     final clock = ref.read(clockProvider);
@@ -162,7 +188,10 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final selection = ref.read(selectionProvider);
     final tracked = selection is VehicleSelection ? selection.tripId : null;
     feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), _palette, tracked: tracked);
-    if (uiTick) _follow(map, tracked);
+    if (uiTick) {
+      _follow(map, tracked);
+      _markSelectedPlace(map, day, selection);
+    }
   }
 
   @override
@@ -230,6 +259,7 @@ class _Status extends ConsumerWidget {
         date: date,
         status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
         feedVersion: value?.feedVersion,
+        onSearch: value == null ? null : () => _openSearch(context, ref, value),
         realTime: ref.watch(simControlsProvider).realTime,
         onRealTimeChanged: ref.read(simControlsProvider.notifier).setRealTime,
         estimatedLines: value == null || !value.schedule.feedCoversDate
@@ -252,4 +282,15 @@ class _Status extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _openSearch(BuildContext context, WidgetRef ref, ServiceDay day) async {
+  final l10n = AppLocalizations.of(context);
+  final index = await ref.read(placeIndexProvider(day.date).future);
+  if (!context.mounted) return;
+  final id = await showSearch<String?>(
+    context: context,
+    delegate: PlaceSearchDelegate(index: index, lineModes: day.lineModes, l10n: l10n),
+  );
+  if (id != null) ref.read(selectionProvider.notifier).select(StationSelection(id, focus: true));
 }

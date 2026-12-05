@@ -67,6 +67,11 @@ void main() {
     expect(m1.paths.expand((p) => p), contains((station.place.lat, station.place.lon)));
     expect(station.lines, ['M1', 'M3']);
     expect(station.isInterchange, isTrue);
+    // Lines through each place today (stations and surface stops), and their modes.
+    expect(day.placeLines['duomo'], containsAll(['M1', 'M3']));
+    expect(day.lineModes['M1'], TransitMode.metro);
+    expect(day.lineModes.values, contains(TransitMode.tram));
+    expect(day.placeLines.length, greaterThan(1000));
   });
 
   test('in the background (an isolate on the VM) the result is the same', () async {

@@ -22,6 +22,7 @@ class StatusPanel extends StatelessWidget {
     this.diagnostics,
     this.realTime,
     this.onRealTimeChanged,
+    this.onSearch,
   });
 
   final double simTime;
@@ -39,6 +40,9 @@ class StatusPanel extends StatelessWidget {
   /// The real-time switch (off: time travel); hidden when [onRealTimeChanged] is null.
   final bool? realTime;
   final ValueChanged<bool>? onRealTimeChanged;
+
+  /// Opens the places search; the button is hidden when null.
+  final VoidCallback? onSearch;
 
   static TimetableStatus statusOf(ServiceDay? day) => switch (day) {
     null => TimetableStatus.loading,
@@ -93,17 +97,25 @@ class StatusPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    formatClock(simTime),
-                    style: TextStyle(
-                      fontFamily: fontMono,
-                      fontSize: 28,
-                      height: 1.15,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                      color: p.clock,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          formatClock(simTime),
+                          style: TextStyle(
+                            fontFamily: fontMono,
+                            fontSize: 28,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.5,
+                            color: p.clock,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (onSearch != null)
+                        IconButton(tooltip: l.searchOpen, icon: const Icon(Icons.search), onPressed: onSearch),
+                    ],
                   ),
                   Text(
                     l.statusDateLine(dateLabel(context, date), dayTypeLabel(l, dayTypeForServiceDate(date))),

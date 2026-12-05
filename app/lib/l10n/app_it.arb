@@ -119,5 +119,7 @@
   "timeTravelTomorrow": "Domani",
   "timeTravelNextSaturday": "Prossimo sabato",
   "timeTravelNextHoliday": "Prossimo festivo",
-  "timeTravelPickDate": "Scegli una data"
+  "timeTravelPickDate": "Scegli una data",
+  "searchOpen": "Cerca",
+  "searchPlaces": "Cerca stazione o fermata (es. Duomo, Cadorna…)"
 }
