@@ -11,6 +11,7 @@ import '../map/vehicle_feed.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'detail_sheet.dart';
 import 'status_panel.dart';
 
 /// The map with the metro network and its vehicles moving, and the status panel on top.
@@ -50,6 +51,14 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   }
 
   void _onBounds(GeoBounds bounds) => _feed?.bounds = bounds;
+
+  void _onTap(MapHit hit) {
+    if (hit is! StationHit) return;
+    final day = ref.read(serviceDayProvider(ref.read(serviceDateProvider))).value;
+    final places = {for (final s in day?.metroStations ?? const <MetroStationShape>[]) s.place.id: s.place};
+    final id = nearestPlaceId(hit.placeIds, (id) => places[id], hit.lat, hit.lon);
+    if (id != null) ref.read(selectionProvider.notifier).select(StationSelection(id));
+  }
 
   /// Every frame: advance the clock, follow the service date, push the positions.
   void _onFrame(Duration elapsed) {
@@ -103,22 +112,31 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       _networkShown = null; // push the network again in the new colours
     }
     final buildMap = ref.watch(transitMapBuilderProvider);
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: buildMap(onReady: _onReady, onBounds: _onBounds),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: const _Status()),
+    final selected = ref.watch(selectionProvider) != null;
+    return PopScope(
+      // Back (Android gesture or button) closes the details before leaving the app.
+      canPop: !selected,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(selectionProvider.notifier).select(null);
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: buildMap(onReady: _onReady, onBounds: _onBounds, onTap: _onTap),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: const _Status()),
+                ),
               ),
             ),
-          ),
-        ],
+            const Positioned.fill(child: DetailSheet()),
+          ],
+        ),
       ),
     );
   }

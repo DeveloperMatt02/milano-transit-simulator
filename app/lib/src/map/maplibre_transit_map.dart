@@ -1,3 +1,6 @@
+import 'dart:math' show Point;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
@@ -11,10 +14,11 @@ const _empty = {'type': 'FeatureCollection', 'features': <Object>[]};
 /// [TransitMapController] on maplibre_gl 0.27 (ADR 0005). The base map style and the paint
 /// colours follow the theme: a theme change recreates the map where the camera was.
 class MapLibreTransitMap extends StatefulWidget {
-  const MapLibreTransitMap({super.key, required this.onReady, required this.onBounds});
+  const MapLibreTransitMap({super.key, required this.onReady, required this.onBounds, required this.onTap});
 
   final void Function(TransitMapController controller) onReady;
   final void Function(GeoBounds bounds) onBounds;
+  final void Function(MapHit hit) onTap;
 
   @override
   State<MapLibreTransitMap> createState() => _MapLibreTransitMapState();
@@ -44,6 +48,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
       },
       onStyleLoadedCallback: _onStyleLoaded,
       onCameraIdle: _onCameraIdle,
+      onMapClick: _onMapClick,
     );
   }
 
@@ -133,6 +138,31 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     if (!mounted) return;
     widget.onReady(this);
     await _reportBounds();
+  }
+
+  /// Stations are a few pixels wide: a tap counts within a 48 dp square around the finger
+  /// (Material's minimum target). Android reports and queries in physical pixels, the web and
+  /// iOS in logical ones.
+  Future<void> _onMapClick(Point<double> point, LatLng at) async {
+    final map = _map;
+    if (map == null || !_layersAdded) return;
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final side = 48 * (android ? MediaQuery.devicePixelRatioOf(context) : 1.0);
+    final rect = Rect.fromCenter(center: Offset(point.x, point.y), width: side, height: side);
+    final List<dynamic> features;
+    try {
+      features = await map.queryRenderedFeaturesInRect(rect, const ['metro-stations'], null);
+    } on Object {
+      widget.onTap(const NothingHit());
+      return;
+    }
+    final ids = <String>[];
+    for (final feature in features) {
+      final properties = feature is Map ? feature['properties'] : null;
+      final id = properties is Map ? properties['id'] : null;
+      if (id is String) ids.add(id);
+    }
+    widget.onTap(ids.isEmpty ? const NothingHit() : StationHit(ids, lat: at.latitude, lon: at.longitude));
   }
 
   Future<void> _onCameraIdle() async {

@@ -36,6 +36,8 @@ void main() {
         ('fg3', p.fg3),
         ('clock', p.clock),
         ('warn', p.warn),
+        ('ok', p.ok),
+        ('accent', p.accent),
       ]) {
         final ratio = contrastRatio(color, p.panel);
         expect(ratio, greaterThanOrEqualTo(4.5), reason: '$id $name ${ratio.toStringAsFixed(2)}:1');

@@ -22,6 +22,7 @@ class TransitPalette extends ThemeExtension<TransitPalette> {
     required this.surface2,
     required this.accent,
     required this.warn,
+    required this.ok,
     required this.brand,
     required this.focus,
     required this.clock,
@@ -44,6 +45,9 @@ class TransitPalette extends ThemeExtension<TransitPalette> {
 
   /// Estimated-times notices.
   final Color warn;
+
+  /// A vehicle at the platform.
+  final Color ok;
 
   /// The red band.
   final Color brand;
@@ -83,6 +87,7 @@ const noordaLight = TransitPalette(
   surface2: Color(0xFFF4F5F7),
   accent: Color(0xFFD0201A),
   warn: Color(0xFFA95400),
+  ok: Color(0xFF0D7A3B),
   brand: Color(0xFFE2231A),
   focus: Color(0xFF1165B0),
   clock: Color(0xFFD0201A),
@@ -114,6 +119,7 @@ const noordaDark = TransitPalette(
   surface2: Color(0xFF1F2226),
   accent: Color(0xFFFF4D40),
   warn: Color(0xFFFFAE42),
+  ok: Color(0xFF4FD07F),
   brand: Color(0xFFE2231A),
   focus: Color(0xFF6FB0FF),
   clock: Color(0xFFFF4D40),

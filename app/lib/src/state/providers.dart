@@ -136,3 +136,29 @@ Locale? localeFromQuery(Uri uri) {
   final lang = uri.queryParameters['lang']?.toLowerCase();
   return supportedLanguages.contains(lang) ? Locale(lang!) : null;
 }
+
+/// What the detail sheet shows. Vehicles and lines join with the next F4 steps.
+sealed class Selection {
+  const Selection();
+}
+
+class StationSelection extends Selection {
+  const StationSelection(this.placeId);
+
+  final String placeId;
+
+  @override
+  bool operator ==(Object other) => other is StationSelection && other.placeId == placeId;
+
+  @override
+  int get hashCode => placeId.hashCode;
+}
+
+final selectionProvider = NotifierProvider<SelectionNotifier, Selection?>(SelectionNotifier.new);
+
+class SelectionNotifier extends Notifier<Selection?> {
+  @override
+  Selection? build() => null;
+
+  void select(Selection? selection) => state = selection;
+}

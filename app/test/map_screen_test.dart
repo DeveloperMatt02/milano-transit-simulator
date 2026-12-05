@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:milano_transit/l10n/app_localizations.dart';
 import 'package:milano_transit/src/app.dart';
 import 'package:milano_transit/src/data/gtfs_repository.dart';
 import 'package:milano_transit/src/map/geojson.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
+import 'package:milano_transit/src/ui/detail_sheet.dart';
+import 'package:milano_transit/src/ui/line_badge.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:transit_core/transit_core.dart';
 
@@ -144,6 +147,67 @@ void main() {
     await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(gtfs, GtfsOrigin.cache));
     expect(find.text('Orario ufficiale ATM · versione 999'), findsOneWidget);
     expect(find.text("Orari stimati su M1: l'orario ufficiale ATM non copre questa linea oggi."), findsOneWidget);
+  });
+
+  group('station details', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+
+    Future<FakeMap> openDuomo(
+      WidgetTester tester, {
+      Size size = const Size(412, 892),
+      GtfsLoad? gtfs,
+      DateTime? now,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: now ?? DateTime.utc(2026, 12, 9, 7), gtfs: gtfs);
+      map.tap!(const StationHit(['cordusio', 'duomo'], lat: 45.4647, lon: 9.1890));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      return map;
+    }
+
+    testWidgets('a tap on a station opens its board in a bottom sheet on a phone', (tester) async {
+      await openDuomo(tester);
+      expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+      expect(find.text('Duomo'), findsOneWidget);
+      expect(find.text(en.panelDepartures), findsOneWidget);
+      // Badges M1 and M3 in the header, then one per row; times estimated (no dataset): "~".
+      expect(find.byType(LineBadge), findsAtLeastNWidgets(6));
+      expect(find.textContaining(RegExp(r'^to ')), findsWidgets);
+      expect(find.textContaining(RegExp(r'^arr\. ~\d\d:\d\d$')), findsWidgets);
+    });
+
+    testWidgets('a side panel on wide screens', (tester) async {
+      await openDuomo(tester, size: const Size(1280, 800));
+      expect(find.byType(DraggableScrollableSheet), findsNothing);
+      expect(find.text('Duomo'), findsOneWidget);
+      expect(tester.getSize(find.byType(StationDetails)).width, lessThanOrEqualTo(380));
+    });
+
+    testWidgets('closed by its button', (tester) async {
+      await openDuomo(tester);
+      await tester.tap(find.byTooltip(en.panelClose));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(StationDetails), findsNothing);
+    });
+
+    testWidgets('closed by back, which then stays on the map screen', (tester) async {
+      final map = await openDuomo(tester);
+      expect(find.byType(StationDetails), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(StationDetails), findsNothing);
+      expect(map.networks, isNotEmpty);
+      expect(find.byType(StatusPanel), findsOneWidget);
+    });
+
+    testWidgets('a metro line past its coverage: the ADR 0006 line notice on the board', (tester) async {
+      final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
+      await openDuomo(tester, gtfs: GtfsLoad(gtfs, GtfsOrigin.cache), now: DateTime.utc(2026, 10, 6, 8));
+      expect(find.text(en.noticeLineEstimated), findsOneWidget);
+    });
   });
 
   testWidgets('at 03:00 the next service date is loaded', (tester) async {

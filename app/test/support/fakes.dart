@@ -14,8 +14,13 @@ class FakeMap implements TransitMapController {
   @override
   Future<void> setVehicles(Json collection) async => vehicles.add(collection);
 
-  TransitMapBuilder get builder =>
-      ({required onReady, required onBounds}) => _FakeMapView(map: this, onReady: onReady, onBounds: onBounds);
+  /// Taps the map: what the platform map would report for a tap on [hit].
+  void Function(MapHit hit)? tap;
+
+  TransitMapBuilder get builder => ({required onReady, required onBounds, required onTap}) {
+    tap = onTap;
+    return _FakeMapView(map: this, onReady: onReady, onBounds: onBounds);
+  };
 }
 
 class _FakeMapView extends StatefulWidget {
