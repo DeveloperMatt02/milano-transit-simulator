@@ -46,6 +46,7 @@ Every phase ends with: tests green, an independent code review, docs updated, an
 | 2026-10-10 | Scheduled GTFS refresh stops after 60 days without repository activity (GitHub rule for public repos): decide on a keep-alive or a reminder | Before F5 |
 | 2026-12-05 | On the web, maplibre_gl loads maplibre-gl-js 6.4.1 from unpkg without SRI, while the Lite app has pinned its CDN resources with SRI since F1. Host it with the site or pin it with SRI | Before F5 |
 | 2026-12-05 | Without WebGL the Flutter map shows nothing, while the Lite app falls back to raster tiles. Show at least a message | F4, robustness and accessibility step |
+| 2026-12-05 | The Lite app's interface sounds (`settings.sound`) are not ported to the Flutter app so far: keep them out, or port them | Before F4 closes |
 | 2026-12-05 | 4 October as a national holiday from 2026 ([F3 review L5](reviews/F3-dart-core-review.md)): verify the law and ATM's timetable that day, then add it to the calendar (Dart and JS together, parity) | Before 2027-10-04 (2026-10-04 was a Sunday) |
 
 ## Known constraints
