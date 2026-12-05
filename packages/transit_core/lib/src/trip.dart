@@ -10,8 +10,7 @@ enum TransitMode {
   const TransitMode(this.code);
   final String code;
 
-  static TransitMode fromCode(String code) =>
-      values.firstWhere((m) => m.code == code, orElse: () => TransitMode.bus);
+  static TransitMode fromCode(String code) => values.firstWhere((m) => m.code == code, orElse: () => TransitMode.bus);
 }
 
 /// One run of a vehicle: the places it serves with arrival and departure times
@@ -50,29 +49,30 @@ class Trip {
 
   /// The same trip moved by [seconds] (used to put next-day early trips on today's timeline).
   Trip shifted(int seconds, {String? id}) => Trip(
-        id: id ?? this.id,
-        lineId: lineId,
-        mode: mode,
-        from: from,
-        to: to,
-        stopIds: stopIds,
-        arrivals: Int32List.fromList([for (final a in arrivals) a + seconds]),
-        departures: Int32List.fromList([for (final d in departures) d + seconds]),
-      );
+    id: id ?? this.id,
+    lineId: lineId,
+    mode: mode,
+    from: from,
+    to: to,
+    stopIds: stopIds,
+    arrivals: Int32List.fromList([for (final a in arrivals) a + seconds]),
+    departures: Int32List.fromList([for (final d in departures) d + seconds]),
+  );
 
   /// The same trip exposed under a canonical [newLineId] (e.g. AMAT `125` -> `N25`).
-  Trip withLineId(String newLineId) => newLineId == lineId
-      ? this
-      : Trip(
-          id: id,
-          lineId: newLineId,
-          mode: mode,
-          from: from,
-          to: to,
-          stopIds: stopIds,
-          arrivals: arrivals,
-          departures: departures,
-        );
+  Trip withLineId(String newLineId) =>
+      newLineId == lineId
+          ? this
+          : Trip(
+            id: id,
+            lineId: newLineId,
+            mode: mode,
+            from: from,
+            to: to,
+            stopIds: stopIds,
+            arrivals: arrivals,
+            departures: departures,
+          );
 
   @override
   String toString() => 'Trip($id, $lineId, $from → $to, $startTime–$endTime)';

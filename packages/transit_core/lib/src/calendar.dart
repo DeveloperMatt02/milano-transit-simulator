@@ -4,10 +4,7 @@ import 'time.dart';
 class CivilDate implements Comparable<CivilDate> {
   CivilDate(int year, int month, int day) : this._(DateTime.utc(year, month, day));
 
-  CivilDate._(DateTime utc)
-      : year = utc.year,
-        month = utc.month,
-        day = utc.day;
+  CivilDate._(DateTime utc) : year = utc.year, month = utc.month, day = utc.day;
 
   /// Parses `YYYY-MM-DD`.
   factory CivilDate.parse(String iso) {

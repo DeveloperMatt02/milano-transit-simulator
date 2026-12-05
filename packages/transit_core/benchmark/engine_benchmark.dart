@@ -38,8 +38,7 @@ class _Stats {
   double get median => _pick(0.5);
   double get p95 => _pick(0.95);
   @override
-  String toString() =>
-      '${median.toStringAsFixed(2)} (min ${min.toStringAsFixed(2)} · p95 ${p95.toStringAsFixed(2)})';
+  String toString() => '${median.toStringAsFixed(2)} (min ${min.toStringAsFixed(2)} · p95 ${p95.toStringAsFixed(2)})';
 }
 
 _Stats _measure(void Function() fn, [int runs = _runs]) {
@@ -56,12 +55,13 @@ _Stats _measure(void Function() fn, [int runs = _runs]) {
   return _Stats(samples);
 }
 
-List<Trip> _scale(List<Trip> trips, int factor) => factor == 1
-    ? trips
-    : [
-        for (var k = 0; k < factor; k++)
-          for (final trip in trips) trip.shifted(k * 7, id: '${trip.id}#$k'),
-      ];
+List<Trip> _scale(List<Trip> trips, int factor) =>
+    factor == 1
+        ? trips
+        : [
+          for (var k = 0; k < factor; k++)
+            for (final trip in trips) trip.shifted(k * 7, id: '${trip.id}#$k'),
+        ];
 
 void main(List<String> args) {
   final check = args.contains('--check');
@@ -86,8 +86,7 @@ void main(List<String> args) {
   }
   if (gtfsAt >= 0) {
     final dir = args[gtfsAt + 1];
-    Map<String, dynamic> read(String name) =>
-        jsonDecode(File('$dir/$name').readAsStringSync()) as Map<String, dynamic>;
+    Map<String, dynamic> read(String name) => jsonDecode(File('$dir/$name').readAsStringSync()) as Map<String, dynamic>;
     final dataset = GtfsDataset.fromJson(network: read('network.json'), timetable: read('timetable.json'));
     final withGtfs = ScheduleComposer(synthetic: scheduler, gtfs: dataset);
     final buildDay = dataset.windowStart.addDays(1);

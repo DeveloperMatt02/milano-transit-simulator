@@ -83,9 +83,8 @@ void main() {
     });
 
     test('window length outside 1..52 days is rejected (53-bit service masks)', () {
-      GtfsDataset withDays(int days) => fixtureDataset(
-            editTimetable: (t) => (t['window'] as Map<String, dynamic>)['days'] = days,
-          );
+      GtfsDataset withDays(int days) =>
+          fixtureDataset(editTimetable: (t) => (t['window'] as Map<String, dynamic>)['days'] = days);
       expect(() => withDays(0), throwsFormatException);
       expect(() => withDays(GtfsDataset.maxWindowDays + 1), throwsFormatException);
       expect(withDays(GtfsDataset.maxWindowDays).windowDays, GtfsDataset.maxWindowDays);
@@ -149,7 +148,8 @@ void main() {
       // A route with sparse service (e.g. a cemetery shuttle) whose first run comes later:
       // covered from the feed start, so "no service" before its first run, not estimated.
       final sparse = fixtureDataset(
-        editNetwork: (n) => ((n['routes'] as List<dynamic>)[1] as Map<String, dynamic>)['coverage_start'] = '2026-10-06',
+        editNetwork:
+            (n) => ((n['routes'] as List<dynamic>)[1] as Map<String, dynamic>)['coverage_start'] = '2026-10-06',
       );
       expect(sparse.feedStart, CivilDate(2026, 9, 1));
       expect(sparse.covers('15', monday), isTrue);
@@ -279,11 +279,7 @@ void main() {
 
   group('polylines', () {
     test('reference example of the encoding', () {
-      expect(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@'), [
-        (38.5, -120.2),
-        (40.7, -120.95),
-        (43.252, -126.453),
-      ]);
+      expect(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@'), [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)]);
     });
 
     test('precision 6 and negative deltas, as encoded by scripts/build_gtfs.py', () {

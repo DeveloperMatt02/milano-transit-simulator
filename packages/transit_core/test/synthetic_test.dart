@@ -18,8 +18,13 @@ void main() {
   });
 
   test('levels with a non-positive headway are rejected (the scheduler would never stop)', () {
-    Map<String, dynamic> levels(int mid) =>
-        {'peak_headway': 300, 'mid_headway': mid, 'evening_headway': 600, 'service_start': '05:00', 'service_end': '24:00'};
+    Map<String, dynamic> levels(int mid) => {
+      'peak_headway': 300,
+      'mid_headway': mid,
+      'evening_headway': 600,
+      'service_start': '05:00',
+      'service_end': '24:00',
+    };
     expect(ServiceLevels.fromJson(levels(450)).midHeadway, 450);
     expect(() => ServiceLevels.fromJson(levels(0)), throwsFormatException);
     expect(() => ServiceLevels.fromJson(levels(-60)), throwsFormatException);
@@ -58,8 +63,14 @@ void main() {
 
   test('M1 alternates the Bisceglie and Rho branches without duplicating Pagano', () {
     final fromSesto = weekday.where((t) => t.lineId == 'M1' && t.from == 'Sesto 1° Maggio').take(6).toList();
-    expect(fromSesto.map((t) => t.to),
-        ['Bisceglie', 'Rho Fieramilano', 'Bisceglie', 'Rho Fieramilano', 'Bisceglie', 'Rho Fieramilano']);
+    expect(fromSesto.map((t) => t.to), [
+      'Bisceglie',
+      'Rho Fieramilano',
+      'Bisceglie',
+      'Rho Fieramilano',
+      'Bisceglie',
+      'Rho Fieramilano',
+    ]);
     expect(fromSesto[1].stopIds.where((id) => id == 'pagano'), hasLength(1));
   });
 

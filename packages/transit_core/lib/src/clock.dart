@@ -7,8 +7,8 @@ import 'time.dart';
 /// sped up (×1–×60) or moved, and wraps from 27:00 back to 03:00.
 class SimulationClock {
   SimulationClock({DateTime Function()? now, double Function()? monotonicMs})
-      : _now = now ?? DateTime.now,
-        _monotonicMs = monotonicMs ?? _stopwatchMs {
+    : _now = now ?? DateTime.now,
+      _monotonicMs = monotonicMs ?? _stopwatchMs {
     final current = milanNow;
     simTime = current.serviceTime;
     _lastServiceDate = current.serviceDate;

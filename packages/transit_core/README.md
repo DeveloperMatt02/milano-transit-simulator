@@ -42,6 +42,7 @@ From this folder (Flutter 3.47.7 / Dart 3.13, see `docs/DEV_SETUP.md`):
 ```bash
 dart pub get
 dart analyze
+dart format --line-length 120 lib test benchmark     # CI fails on unformatted code
 dart test
 dart run benchmark/engine_benchmark.dart [--check] [--gtfs ../../data/gtfs]
 GTFS_DIR=../../data/gtfs dart test test/real_gtfs_test.dart

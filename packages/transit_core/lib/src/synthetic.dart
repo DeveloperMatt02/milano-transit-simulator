@@ -25,13 +25,13 @@ class MetroStation {
   });
 
   factory MetroStation.fromJson(Map<String, dynamic> json) => MetroStation(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        lat: (json['lat'] as num).toDouble(),
-        lon: (json['lon'] as num).toDouble(),
-        lines: [for (final l in json['lines'] as List<dynamic>) l as String],
-        interchanges: [for (final l in (json['interchanges'] as List<dynamic>? ?? const <dynamic>[])) l as String],
-      );
+    id: json['id'] as String,
+    name: json['name'] as String,
+    lat: (json['lat'] as num).toDouble(),
+    lon: (json['lon'] as num).toDouble(),
+    lines: [for (final l in json['lines'] as List<dynamic>) l as String],
+    interchanges: [for (final l in (json['interchanges'] as List<dynamic>? ?? const <dynamic>[])) l as String],
+  );
 
   final String id;
   final String name;
@@ -47,14 +47,14 @@ class MetroLineDef {
   const MetroLineDef({required this.id, required this.name, required this.color, required this.paths});
 
   factory MetroLineDef.fromJson(Map<String, dynamic> json) => MetroLineDef(
-        id: json['id'] as String,
-        name: json['name'] as String? ?? json['id'] as String,
-        color: json['color'] as String? ?? '#888888',
-        paths: {
-          for (final entry in (json['paths'] as Map<String, dynamic>).entries)
-            entry.key: [for (final s in entry.value as List<dynamic>) s as String],
-        },
-      );
+    id: json['id'] as String,
+    name: json['name'] as String? ?? json['id'] as String,
+    color: json['color'] as String? ?? '#888888',
+    paths: {
+      for (final entry in (json['paths'] as Map<String, dynamic>).entries)
+        entry.key: [for (final s in entry.value as List<dynamic>) s as String],
+    },
+  );
 
   final String id;
   final String name;
@@ -69,15 +69,15 @@ class MetroNetwork {
   const MetroNetwork({required this.stations, required this.lines});
 
   factory MetroNetwork.fromJson(Map<String, dynamic> json) => MetroNetwork(
-        stations: {
-          for (final entry in (json['stations'] as Map<String, dynamic>).entries)
-            entry.key: MetroStation.fromJson(entry.value as Map<String, dynamic>),
-        },
-        lines: {
-          for (final entry in (json['lines'] as Map<String, dynamic>).entries)
-            entry.key: MetroLineDef.fromJson(entry.value as Map<String, dynamic>),
-        },
-      );
+    stations: {
+      for (final entry in (json['stations'] as Map<String, dynamic>).entries)
+        entry.key: MetroStation.fromJson(entry.value as Map<String, dynamic>),
+    },
+    lines: {
+      for (final entry in (json['lines'] as Map<String, dynamic>).entries)
+        entry.key: MetroLineDef.fromJson(entry.value as Map<String, dynamic>),
+    },
+  );
 
   final Map<String, MetroStation> stations;
   final Map<String, MetroLineDef> lines;
@@ -143,14 +143,14 @@ List<String> jsKeyOrder(Iterable<String> keys) {
 }
 
 Map<DayType, ServiceLevels> _levelsByDay(Map<String, dynamic> json) => {
-      for (final entry in json.entries)
-        DayType.fromCode(entry.key): ServiceLevels.fromJson(entry.value as Map<String, dynamic>),
-    };
+  for (final entry in json.entries)
+    DayType.fromCode(entry.key): ServiceLevels.fromJson(entry.value as Map<String, dynamic>),
+};
 
 /// js/data/metro-frequencies.js: line -> day type -> levels.
 Map<String, Map<DayType, ServiceLevels>> metroFrequenciesFromJson(Map<String, dynamic> json) => {
-      for (final entry in json.entries) entry.key: _levelsByDay(entry.value as Map<String, dynamic>),
-    };
+  for (final entry in json.entries) entry.key: _levelsByDay(entry.value as Map<String, dynamic>),
+};
 
 class SurfaceStop {
   const SurfaceStop({required this.id, required this.name, required this.lat, required this.lon});
@@ -208,10 +208,7 @@ class SurfaceNetwork {
         id: l['id'] as String,
         mode: TransitMode.fromCode(l['type'] as String),
         color: l['color'] as String? ?? '#1165B0',
-        routes: [
-          for (final routeKey in jsKeyOrder(percorsi.keys))
-            _route(percorsi[routeKey] as Map<String, dynamic>),
-        ],
+        routes: [for (final routeKey in jsKeyOrder(percorsi.keys)) _route(percorsi[routeKey] as Map<String, dynamic>)],
       );
     }
     return SurfaceNetwork(stops: stops, lines: lines);
@@ -221,10 +218,10 @@ class SurfaceNetwork {
   final Map<String, SurfaceLine> lines;
 
   static SurfaceRoute _route(Map<String, dynamic> r) => SurfaceRoute(
-        id: r['id'] as String,
-        stops: [for (final s in r['stops'] as List<dynamic>) s as String],
-        frequencies: _levelsByDay(r['frequencies'] as Map<String, dynamic>),
-      );
+    id: r['id'] as String,
+    stops: [for (final s in r['stops'] as List<dynamic>) s as String],
+    frequencies: _levelsByDay(r['frequencies'] as Map<String, dynamic>),
+  );
 }
 
 // ------------------------------------------------------------------------------ scheduler
@@ -243,11 +240,11 @@ TimeBand timeBand(num serviceSeconds) {
 }
 
 int headwayFromLevels(ServiceLevels levels, num serviceSeconds) => switch (timeBand(serviceSeconds)) {
-      TimeBand.peak => levels.peakHeadway,
-      TimeBand.shoulder => jsRound((levels.peakHeadway + levels.midHeadway) / 2),
-      TimeBand.evening => levels.eveningHeadway,
-      TimeBand.mid => levels.midHeadway,
-    };
+  TimeBand.peak => levels.peakHeadway,
+  TimeBand.shoulder => jsRound((levels.peakHeadway + levels.midHeadway) / 2),
+  TimeBand.evening => levels.eveningHeadway,
+  TimeBand.mid => levels.midHeadway,
+};
 
 class SyntheticScheduler {
   SyntheticScheduler(this.metro, {this.frequencies, this.surface});
@@ -432,12 +429,12 @@ class SyntheticScheduler {
 
   /// Running time of a route from first to last stop (seconds).
   int surfaceRouteDuration(SurfaceRoute route) => _surfaceDurationCache.putIfAbsent(route.id, () {
-        var duration = 0;
-        for (var i = 0; i < route.stops.length - 1; i++) {
-          duration += _surfaceDwell + surfaceTravelTime(route.stops[i], route.stops[i + 1]);
-        }
-        return duration;
-      });
+    var duration = 0;
+    for (var i = 0; i < route.stops.length - 1; i++) {
+      duration += _surfaceDwell + surfaceTravelTime(route.stops[i], route.stops[i + 1]);
+    }
+    return duration;
+  });
 
   /// Departures from the first stop of a route (service seconds); empty if it does not run.
   List<int> surfaceDepartures(SurfaceRoute route, DayType dayType) =>
@@ -468,17 +465,19 @@ class SyntheticScheduler {
             final to = _surface.stops[stops.last];
             final departures = surfaceDepartures(route, dayType);
             for (var i = 0; i < departures.length; i++) {
-              trips.add(createTrip(
-                lineId: lineId,
-                tripId: '$lineId-${route.id}-${i + 1}',
-                from: from?.name ?? '',
-                to: to?.name ?? '',
-                stopIds: stops,
-                startTime: departures[i],
-                mode: line.mode,
-                travel: surfaceTravelTime,
-                dwell: (_) => _surfaceDwell,
-              ));
+              trips.add(
+                createTrip(
+                  lineId: lineId,
+                  tripId: '$lineId-${route.id}-${i + 1}',
+                  from: from?.name ?? '',
+                  to: to?.name ?? '',
+                  stopIds: stops,
+                  startTime: departures[i],
+                  mode: line.mode,
+                  travel: surfaceTravelTime,
+                  dwell: (_) => _surfaceDwell,
+                ),
+              );
             }
           }
         }

@@ -340,7 +340,10 @@ class GtfsDataset {
       if (today != null && start >= serviceDayStart && _hasBit(mask, todayBit) && routes.contains(route.name)) {
         out.add(_trip(i, route, pattern, profile, 0, ''));
       }
-      if (tomorrow != null && start < serviceDayStart && _hasBit(mask, tomorrowBit) && nextRoutes.contains(route.name)) {
+      if (tomorrow != null &&
+          start < serviceDayStart &&
+          _hasBit(mask, tomorrowBit) &&
+          nextRoutes.contains(route.name)) {
         out.add(_trip(i, route, pattern, profile, secondsPerDay, '+1'));
       }
     }

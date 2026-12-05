@@ -86,8 +86,8 @@ const _fallbackLon = 9.19;
 class TransitEngine {
   /// [trips] are sorted by start time if they are not already (stable).
   TransitEngine(List<Trip> trips, this.places, {this.bucketSeconds = 300})
-      : assert(bucketSeconds > 0),
-        trips = List.unmodifiable(sortTripsByStart(trips)) {
+    : assert(bucketSeconds > 0),
+      trips = List.unmodifiable(sortTripsByStart(trips)) {
     _buildIndexes();
   }
 
@@ -287,9 +287,9 @@ class _PlaceVisits {
       for (final v in visits)
         if (v.$2 != trips[v.$1].length - 1) v,
     ]..sort((a, b) {
-        final byDeparture = trips[a.$1].departures[a.$2].compareTo(trips[b.$1].departures[b.$2]);
-        return byDeparture != 0 ? byDeparture : a.$1.compareTo(b.$1);
-      });
+      final byDeparture = trips[a.$1].departures[a.$2].compareTo(trips[b.$1].departures[b.$2]);
+      return byDeparture != 0 ? byDeparture : a.$1.compareTo(b.$1);
+    });
     final tripIndexes = Int32List(kept.length);
     final stopIndexes = Int32List(kept.length);
     final departures = Int32List(kept.length);

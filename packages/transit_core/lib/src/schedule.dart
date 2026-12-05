@@ -42,9 +42,9 @@ class DailySchedule {
 
   /// Lines shown with estimated times (for the "estimated times" notice).
   List<String> get estimatedLines => [
-        for (final e in sources.entries)
-          if (e.value == TimetableSource.synthetic) e.key,
-      ];
+    for (final e in sources.entries)
+      if (e.value == TimetableSource.synthetic) e.key,
+  ];
 }
 
 /// Night lines: the open-data CSVs behind js/data/surface-network.js use AMAT's internal
@@ -77,17 +77,18 @@ class ScheduleComposer {
 
   /// Every line known to the synthetic networks or to the GTFS dataset (public ids).
   Set<String> get lineIds => {
-        ...synthetic.metro.lines.keys,
-        ...?synthetic.surface?.lines.keys.map(canonicalLineId),
-        ...?gtfs?.routes.map((r) => r.name),
-      };
+    ...synthetic.metro.lines.keys,
+    ...?synthetic.surface?.lines.keys.map(canonicalLineId),
+    ...?gtfs?.routes.map((r) => r.name),
+  };
 
   /// Places for the engine: GTFS places first (they come from the current feed), then the
   /// synthetic metro stations and surface stops for lines the feed does not cover.
-  PlaceRegistry places() => PlaceRegistry()
-    ..addAll(gtfs?.places ?? const <Place>[])
-    ..addAll(synthetic.metro.stations.values.map((s) => s.toPlace()))
-    ..addAll(synthetic.surface?.stops.values.map((s) => s.toPlace()) ?? const <Place>[]);
+  PlaceRegistry places() =>
+      PlaceRegistry()
+        ..addAll(gtfs?.places ?? const <Place>[])
+        ..addAll(synthetic.metro.stations.values.map((s) => s.toPlace()))
+        ..addAll(synthetic.surface?.stops.values.map((s) => s.toPlace()) ?? const <Place>[]);
 
   DailySchedule compose(CivilDate serviceDate, {Iterable<String>? lines}) {
     final dayType = dayTypeForServiceDate(serviceDate);

@@ -63,8 +63,8 @@ jobs:
           cache: true
       - run: dart --version
       - run: dart pub get
-      - run: dart format --output=none --set-exit-if-changed --line-length 120 lib test benchmark
-        continue-on-error: true # style only: reported, not blocking
+      - name: Formatting (dart format, line length 120)
+        run: dart format --output=none --set-exit-if-changed --line-length 120 lib test benchmark
       - run: dart analyze --fatal-warnings
       - run: dart test --reporter expanded
       - name: Web number semantics (compiled to JavaScript)

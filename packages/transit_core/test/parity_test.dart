@@ -50,8 +50,11 @@ void _expectDepartures(List<Departure> actual, List<dynamic> expected, String la
   for (var i = 0; i < expected.length; i++) {
     final e = expected[i] as List<dynamic>;
     final d = actual[i];
-    expect([d.lineId, d.trip.id, d.destination, d.arrivalTime, d.departureTime], e.sublist(0, 5),
-        reason: '$label: departure #$i');
+    expect(
+      [d.lineId, d.trip.id, d.destination, d.arrivalTime, d.departureTime],
+      e.sublist(0, 5),
+      reason: '$label: departure #$i',
+    );
     expect(d.waitSeconds, closeTo((e[5] as num).toDouble(), 1e-6), reason: '$label: departure #$i wait');
     expect(d.atPlatform, e[6], reason: '$label: departure #$i at platform');
   }
@@ -60,14 +63,16 @@ void _expectDepartures(List<Departure> actual, List<dynamic> expected, String la
 void main() {
   final scheduler = newScheduler();
   final metroGolden = golden['metro'] as Map<String, dynamic>;
-  final metroTrips = {
-    for (final dayType in DayType.values) dayType: scheduler.generateMetroSchedule(dayType),
-  };
+  final metroTrips = {for (final dayType in DayType.values) dayType: scheduler.generateMetroSchedule(dayType)};
 
   group('metro timetable', () {
     for (final dayType in DayType.values) {
       test('day type ${dayType.code}', () {
-        _expectSummary(metroTrips[dayType]!, metroGolden[dayType.code] as Map<String, dynamic>, 'metro ${dayType.code}');
+        _expectSummary(
+          metroTrips[dayType]!,
+          metroGolden[dayType.code] as Map<String, dynamic>,
+          'metro ${dayType.code}',
+        );
       });
     }
   });

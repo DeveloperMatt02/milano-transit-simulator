@@ -6,31 +6,36 @@ import 'package:transit_core/transit_core.dart';
 
 import 'support/data.dart';
 
-Trip _trip(String id, List<String> stops, List<int> arrivals, List<int> departures,
-        {String lineId = 'X1', String to = 'C'}) =>
-    Trip(
-      id: id,
-      lineId: lineId,
-      mode: TransitMode.bus,
-      from: 'A',
-      to: to,
-      stopIds: stops,
-      arrivals: Int32List.fromList(arrivals),
-      departures: Int32List.fromList(departures),
-    );
+Trip _trip(
+  String id,
+  List<String> stops,
+  List<int> arrivals,
+  List<int> departures, {
+  String lineId = 'X1',
+  String to = 'C',
+}) => Trip(
+  id: id,
+  lineId: lineId,
+  mode: TransitMode.bus,
+  from: 'A',
+  to: to,
+  stopIds: stops,
+  arrivals: Int32List.fromList(arrivals),
+  departures: Int32List.fromList(departures),
+);
 
-PlaceRegistry _places() => PlaceRegistry()
-  ..addAll(const [
-    Place(id: 'a', name: 'A', lat: 45.46, lon: 9.18),
-    Place(id: 'b', name: 'B', lat: 45.47, lon: 9.18),
-    Place(id: 'c', name: 'C', lat: 45.47, lon: 9.20),
-  ]);
+PlaceRegistry _places() =>
+    PlaceRegistry()..addAll(const [
+      Place(id: 'a', name: 'A', lat: 45.46, lon: 9.18),
+      Place(id: 'b', name: 'B', lat: 45.47, lon: 9.18),
+      Place(id: 'c', name: 'C', lat: 45.47, lon: 9.20),
+    ]);
 
 /// What js/simulation-engine.js does: every trip of the day is checked.
 List<String> _bruteForce(List<Trip> trips, num t) => [
-      for (final trip in sortTripsByStart(trips))
-        if (isActiveAt(trip.startTime, trip.endTime, t)) trip.id,
-    ];
+  for (final trip in sortTripsByStart(trips))
+    if (isActiveAt(trip.startTime, trip.endTime, t)) trip.id,
+];
 
 /// Departure board computed like js/simulation-engine.js: every trip serving the place is
 /// checked (first visit only, terminus excluded), today first, then with +24 h.
@@ -59,9 +64,9 @@ List<String> _bruteForceBoard(List<Trip> trips, String placeId, num t, {int perG
 }
 
 List<String> _board(TransitEngine engine, String placeId, num t, {int perGroup = 3, int horizon = 7200}) => [
-      for (final d in engine.departures(placeId, t, perGroup: perGroup, horizon: horizon))
-        '${d.trip.id}@${d.arrivalTime}/${d.waitSeconds}',
-    ];
+  for (final d in engine.departures(placeId, t, perGroup: perGroup, horizon: horizon))
+    '${d.trip.id}@${d.arrivalTime}/${d.waitSeconds}',
+];
 
 void main() {
   group('vehicleState', () {
@@ -209,8 +214,11 @@ void main() {
     test('next trips, grouped by line and destination, limited per group', () {
       final trips = [
         for (var i = 0; i < 5; i++)
-          _trip('c$i', ['a', 'b', 'c'], [36000 + i * 600, 36300 + i * 600, 36600 + i * 600],
-              [36030 + i * 600, 36330 + i * 600, 36600 + i * 600]),
+          _trip('c$i', ['a', 'b', 'c'], [36000 + i * 600, 36300 + i * 600, 36600 + i * 600], [
+            36030 + i * 600,
+            36330 + i * 600,
+            36600 + i * 600,
+          ]),
         _trip('r0', ['c', 'b', 'a'], [36100, 36400, 36700], [36100, 36400, 36700], to: 'A'),
       ];
       final engine = TransitEngine(trips, places);
