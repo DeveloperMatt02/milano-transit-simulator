@@ -4,7 +4,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Locale, ThemeMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -116,4 +116,23 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   ThemeMode build() => ThemeMode.system;
 
   void set(ThemeMode mode) => state = mode;
+}
+
+/// Language chosen explicitly: `?lang=it` or `?lang=en` on the web, as in the Lite app; the saved
+/// choice arrives with the settings step. Null follows the system, falling back to English.
+final localeProvider = NotifierProvider<LocaleNotifier, Locale?>(LocaleNotifier.new);
+
+class LocaleNotifier extends Notifier<Locale?> {
+  @override
+  Locale? build() => localeFromQuery(Uri.base);
+
+  void set(Locale? locale) => state = locale;
+}
+
+const supportedLanguages = {'it', 'en'};
+
+/// `?lang=` of a page address, when it names a supported language.
+Locale? localeFromQuery(Uri uri) {
+  final lang = uri.queryParameters['lang']?.toLowerCase();
+  return supportedLanguages.contains(lang) ? Locale(lang!) : null;
 }

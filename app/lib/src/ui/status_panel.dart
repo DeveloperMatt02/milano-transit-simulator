@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:transit_core/transit_core.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../theme/noorda.dart';
 
@@ -8,7 +10,7 @@ import '../theme/noorda.dart';
 enum TimetableStatus { loading, official, estimated, failed }
 
 /// Clock, service date and where the times come from. Positions are always simulated:
-/// the panel says so (PRODUCT.md, brand commitments). Text in English until IT/EN lands (F4).
+/// the panel says so (PRODUCT.md, brand commitments).
 class StatusPanel extends StatelessWidget {
   const StatusPanel({
     super.key,
@@ -38,22 +40,28 @@ class StatusPanel extends StatelessWidget {
     _ => TimetableStatus.estimated,
   };
 
-  static const _dayTypes = {
-    DayType.weekday: 'weekday',
-    DayType.saturday: 'Saturday',
-    DayType.holiday: 'Sunday/holiday',
+  static String dayTypeLabel(AppLocalizations l, DayType type) => switch (type) {
+    DayType.weekday => l.dayL,
+    DayType.saturday => l.dayS,
+    DayType.holiday => l.dayF,
   };
+
+  /// "Wed 9 Dec 2026" / "mer 9 dic 2026".
+  static String dateLabel(BuildContext context, CivilDate date) => DateFormat(
+    'EEE d MMM y',
+    Localizations.localeOf(context).toLanguageTag(),
+  ).format(DateTime(date.year, date.month, date.day));
 
   @override
   Widget build(BuildContext context) {
     final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    final l = AppLocalizations.of(context);
     final notice = TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn);
     final source = switch (status) {
-      TimetableStatus.loading => 'Loading the timetable…',
-      TimetableStatus.official => 'ATM official timetable${feedVersion == null ? '' : ' · release $feedVersion'}',
-      TimetableStatus.estimated =>
-        'Official timetable not available: every line shows estimated times (winter 2024–25 service levels).',
-      TimetableStatus.failed => 'The timetable could not be loaded. Retrying…',
+      TimetableStatus.loading => l.statusLoading,
+      TimetableStatus.official => feedVersion == null ? l.statusOfficial : l.statusOfficialRelease(feedVersion!),
+      TimetableStatus.estimated => l.noticeAppEstimated,
+      TimetableStatus.failed => l.statusFailed,
     };
     final warning = status == TimetableStatus.estimated || status == TimetableStatus.failed;
     return DecoratedBox(
@@ -92,7 +100,7 @@ class StatusPanel extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${date.toIso()} · ${_dayTypes[dayTypeForServiceDate(date)]}',
+                    l.statusDateLine(dateLabel(context, date), dayTypeLabel(l, dayTypeForServiceDate(date))),
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3),
                   ),
                   const SizedBox(height: 8),
@@ -111,14 +119,10 @@ class StatusPanel extends StatelessWidget {
                     ],
                   ),
                   if (status == TimetableStatus.official && estimatedLines.isNotEmpty)
-                    Text(
-                      'Estimated times on ${estimatedLines.join(', ')}: the official timetable does not cover '
-                      '${estimatedLines.length == 1 ? 'this line' : 'these lines'} today.',
-                      style: notice,
-                    ),
+                    Text(l.noticeLinesEstimated(estimatedLines.length, estimatedLines.join(', ')), style: notice),
                   const SizedBox(height: 4),
                   Text(
-                    'Simulated positions, not live',
+                    l.statusSimulated,
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: p.fg3),
                   ),
                   if (diagnostics != null) ...[

@@ -41,7 +41,7 @@ void main() {
     final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
 
     expect(find.text('08:00:00'), findsOneWidget);
-    expect(find.textContaining('2026-12-09 · weekday'), findsOneWidget);
+    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
     expect(find.textContaining('every line shows estimated times'), findsOneWidget);
     expect(find.text('Simulated positions, not live'), findsOneWidget);
 
@@ -112,6 +112,40 @@ void main() {
     expect(m1Colour(map), '#E2231A');
   });
 
+  testWidgets('Italian from the system; an explicit language wins (?lang=, settings)', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('it', 'IT')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+    expect(find.text('mer 9 dic 2026 · FERIALE'), findsOneWidget);
+    expect(
+      find.textContaining('Orari ufficiali non disponibili: tutte le linee mostrano orari stimati'),
+      findsOneWidget,
+    );
+    expect(find.text('Posizioni simulate, non in tempo reale'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(StatusPanel)));
+    container.read(localeProvider.notifier).set(const Locale('en'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+    expect(find.text('Simulated positions, not live'), findsOneWidget);
+  });
+
+  testWidgets('a system language other than Italian or English falls back to English', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+  });
+
+  testWidgets('Italian per-line notice under the official timetable (ADR 0006)', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('it')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
+    await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(gtfs, GtfsOrigin.cache));
+    expect(find.text('Orario ufficiale ATM · versione 999'), findsOneWidget);
+    expect(find.text("Orari stimati su M1: l'orario ufficiale ATM non copre questa linea oggi."), findsOneWidget);
+  });
+
   testWidgets('at 03:00 the next service date is loaded', (tester) async {
     var now = DateTime.utc(2026, 12, 10, 1, 59, 59); // 02:59:59 on the 10th: service day of the 9th
     final map = FakeMap();
@@ -129,13 +163,13 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('2026-12-09'), findsOneWidget);
+    expect(find.textContaining('Wed 9 Dec 2026'), findsOneWidget);
 
     now = DateTime.utc(2026, 12, 10, 2, 0, 1);
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.textContaining('2026-12-10'), findsOneWidget);
+    expect(find.textContaining('Thu 10 Dec 2026'), findsOneWidget);
     expect(map.networks, hasLength(2)); // the new day's network was pushed
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

@@ -1,0 +1,516 @@
+{
+  "@@locale": "en",
+  "metaTitle": "Milano Transit Simulator – Simulated metro and surface network",
+  "@metaTitle": {
+    "description": "Lite app: meta.title"
+  },
+  "headerAccentMetro": "Metro",
+  "@headerAccentMetro": {
+    "description": "Lite app: header.accent.metro"
+  },
+  "headerAccentSurface": "Surface",
+  "@headerAccentSurface": {
+    "description": "Lite app: header.accent.surface"
+  },
+  "headerViewMetro": "METRO",
+  "@headerViewMetro": {
+    "description": "Lite app: header.view.metro"
+  },
+  "headerViewSurface": "SURFACE",
+  "@headerViewSurface": {
+    "description": "Lite app: header.view.surface"
+  },
+  "headerViewMetroTitle": "Metro network",
+  "@headerViewMetroTitle": {
+    "description": "Lite app: header.view.metroTitle"
+  },
+  "headerViewSurfaceTitle": "Trams, trolleybuses and buses",
+  "@headerViewSurfaceTitle": {
+    "description": "Lite app: header.view.surfaceTitle"
+  },
+  "headerRealtime": "Real time",
+  "@headerRealtime": {
+    "description": "Lite app: header.realtime"
+  },
+  "headerPlayPause": "Play / Pause",
+  "@headerPlayPause": {
+    "description": "Lite app: header.playPause"
+  },
+  "headerSpeed": "Simulation speed",
+  "@headerSpeed": {
+    "description": "Lite app: header.speed"
+  },
+  "headerDayType": "Day type",
+  "@headerDayType": {
+    "description": "Lite app: header.dayType"
+  },
+  "headerLanguage": "Passa all'italiano",
+  "@headerLanguage": {
+    "description": "Lite app: header.language"
+  },
+  "settingsOpen": "Open settings",
+  "@settingsOpen": {
+    "description": "Lite app: settings.open"
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Lite app: settings.title"
+  },
+  "settingsTheme": "Visual style",
+  "@settingsTheme": {
+    "description": "Lite app: settings.theme"
+  },
+  "settingsLanguage": "Language",
+  "@settingsLanguage": {
+    "description": "Lite app: settings.language"
+  },
+  "settingsSound": "Interface sounds",
+  "@settingsSound": {
+    "description": "Lite app: settings.sound"
+  },
+  "settingsAbout": "Base map by OpenFreeMap (OpenStreetMap data). Timetables simulated from the City of Milan open data. Source code on GitHub: DeveloperMatt02/milano-transit-simulator.",
+  "@settingsAbout": {
+    "description": "Lite app: settings.about"
+  },
+  "themeAuto": "Automatic",
+  "@themeAuto": {
+    "description": "Lite app: theme.auto"
+  },
+  "themeAutoDesc": "Noorda light or dark, following your device",
+  "@themeAutoDesc": {
+    "description": "Lite app: theme.autoDesc"
+  },
+  "themeNoordaLight": "Noorda light",
+  "@themeNoordaLight": {
+    "description": "Lite app: theme.noordaLight"
+  },
+  "themeNoordaLightDesc": "Milan's 1964 metro signage: red band and solid lines",
+  "@themeNoordaLightDesc": {
+    "description": "Lite app: theme.noordaLightDesc"
+  },
+  "themeNoordaDark": "Noorda dark",
+  "@themeNoordaDark": {
+    "description": "Lite app: theme.noordaDark"
+  },
+  "themeNoordaDarkDesc": "The same language, for the evening",
+  "@themeNoordaDarkDesc": {
+    "description": "Lite app: theme.noordaDarkDesc"
+  },
+  "themeFiord": "Fiord",
+  "@themeFiord": {
+    "description": "Lite app: theme.fiord"
+  },
+  "themeFiordDesc": "Control room: slate blue and monospaced data",
+  "@themeFiordDesc": {
+    "description": "Lite app: theme.fiordDesc"
+  },
+  "headerSimulated": "SIMULATED",
+  "@headerSimulated": {
+    "description": "Lite app: header.simulated"
+  },
+  "dayL": "WEEKDAY",
+  "@dayL": {
+    "description": "Lite app: day.L"
+  },
+  "dayS": "SATURDAY",
+  "@dayS": {
+    "description": "Lite app: day.S"
+  },
+  "dayF": "HOLIDAY",
+  "@dayF": {
+    "description": "Lite app: day.F"
+  },
+  "sidebarToggle": "Show / hide panel",
+  "@sidebarToggle": {
+    "description": "Lite app: sidebar.toggle"
+  },
+  "tabsLines": "LINES",
+  "@tabsLines": {
+    "description": "Lite app: tabs.lines"
+  },
+  "tabsStations": "STATIONS",
+  "@tabsStations": {
+    "description": "Lite app: tabs.stations"
+  },
+  "tabsVehicles": "VEHICLES",
+  "@tabsVehicles": {
+    "description": "Lite app: tabs.vehicles"
+  },
+  "tabsSettings": "SETTINGS",
+  "@tabsSettings": {
+    "description": "Lite app: tabs.settings"
+  },
+  "tabsNav": "Sections",
+  "@tabsNav": {
+    "description": "Lite app: tabs.nav"
+  },
+  "tabsLinesShort": "Lines",
+  "@tabsLinesShort": {
+    "description": "Lite app: tabs.linesShort"
+  },
+  "tabsStationsShort": "Stations",
+  "@tabsStationsShort": {
+    "description": "Lite app: tabs.stationsShort"
+  },
+  "tabsVehiclesShort": "Vehicles",
+  "@tabsVehiclesShort": {
+    "description": "Lite app: tabs.vehiclesShort"
+  },
+  "tabsSettingsShort": "Settings",
+  "@tabsSettingsShort": {
+    "description": "Lite app: tabs.settingsShort"
+  },
+  "linesMetroTitle": "Metro network",
+  "@linesMetroTitle": {
+    "description": "Lite app: lines.metroTitle"
+  },
+  "linesMetroDesc": "Select a line to highlight its route and see its frequency and stations.",
+  "@linesMetroDesc": {
+    "description": "Lite app: lines.metroDesc"
+  },
+  "linesSurfaceTitle": "Surface lines",
+  "@linesSurfaceTitle": {
+    "description": "Lite app: lines.surfaceTitle"
+  },
+  "linesSurfaceDesc": "Select a line to draw its route and simulate its vehicles.",
+  "@linesSurfaceDesc": {
+    "description": "Lite app: lines.surfaceDesc"
+  },
+  "linesSearchPlaceholder": "Search line (e.g. 90, 15…)",
+  "@linesSearchPlaceholder": {
+    "description": "Lite app: lines.searchPlaceholder"
+  },
+  "linesNone": "No lines found.",
+  "@linesNone": {
+    "description": "Lite app: lines.none"
+  },
+  "linesName": "Line {id}",
+  "@linesName": {
+    "description": "Lite app: lines.name",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "linesInService": "IN SERVICE",
+  "@linesInService": {
+    "description": "Lite app: lines.inService"
+  },
+  "linesNotRunning": "NOT RUNNING",
+  "@linesNotRunning": {
+    "description": "Lite app: lines.notRunning"
+  },
+  "filterAll": "All",
+  "@filterAll": {
+    "description": "Lite app: filter.ALL"
+  },
+  "filterTram": "Tram",
+  "@filterTram": {
+    "description": "Lite app: filter.TRAM"
+  },
+  "filterFilobus": "Trolleybus",
+  "@filterFilobus": {
+    "description": "Lite app: filter.FILOBUS"
+  },
+  "filterBus": "Bus",
+  "@filterBus": {
+    "description": "Lite app: filter.BUS"
+  },
+  "modeMetro": "Train",
+  "@modeMetro": {
+    "description": "Lite app: mode.METRO"
+  },
+  "modeTram": "Tram",
+  "@modeTram": {
+    "description": "Lite app: mode.TRAM"
+  },
+  "modeFilobus": "Trolleybus",
+  "@modeFilobus": {
+    "description": "Lite app: mode.FILOBUS"
+  },
+  "modeBus": "Bus",
+  "@modeBus": {
+    "description": "Lite app: mode.BUS"
+  },
+  "statsTitle": "Network statistics",
+  "@statsTitle": {
+    "description": "Lite app: stats.title"
+  },
+  "statsRunning": "Vehicles running",
+  "@statsRunning": {
+    "description": "Lite app: stats.running"
+  },
+  "statsTripsToday": "Scheduled trips",
+  "@statsTripsToday": {
+    "description": "Lite app: stats.tripsToday"
+  },
+  "statsStations": "Stations",
+  "@statsStations": {
+    "description": "Lite app: stats.stations"
+  },
+  "statsStops": "Stops",
+  "@statsStops": {
+    "description": "Lite app: stats.stops"
+  },
+  "disclaimer": "Simulation built on the service levels published in the City of Milan open data: positions and times are estimated, not live. Independent project, not affiliated with ATM S.p.A.",
+  "@disclaimer": {
+    "description": "Lite app: disclaimer"
+  },
+  "stationsTitle": "Stations & departures",
+  "@stationsTitle": {
+    "description": "Lite app: stations.title"
+  },
+  "stationsSearchMetro": "Search station (e.g. Duomo, Centrale…)",
+  "@stationsSearchMetro": {
+    "description": "Lite app: stations.searchMetro"
+  },
+  "stationsSearchSurface": "Search stop (e.g. Cadorna, Loreto…)",
+  "@stationsSearchSurface": {
+    "description": "Lite app: stations.searchSurface"
+  },
+  "stationsPlaceholder": "Search for a station or click it on the map: the departure board opens in the details panel.",
+  "@stationsPlaceholder": {
+    "description": "Lite app: stations.placeholder"
+  },
+  "stationsNoResults": "No results",
+  "@stationsNoResults": {
+    "description": "Lite app: stations.noResults"
+  },
+  "vehiclesTitle": "Vehicles on the network",
+  "@vehiclesTitle": {
+    "description": "Lite app: vehicles.title"
+  },
+  "vehiclesActive": "Active vehicles",
+  "@vehiclesActive": {
+    "description": "Lite app: vehicles.active"
+  },
+  "vehiclesNone": "No vehicles in service right now.",
+  "@vehiclesNone": {
+    "description": "Lite app: vehicles.none"
+  },
+  "vehiclesSelectLine": "Select a surface line to see its vehicles.",
+  "@vehiclesSelectLine": {
+    "description": "Lite app: vehicles.selectLine"
+  },
+  "vehiclesCount": "{n, plural, =1{{n} vehicle} other{{n} vehicles}}",
+  "@vehiclesCount": {
+    "description": "Lite app: vehicles.count",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "vehiclesAtStop": "At stop",
+  "@vehiclesAtStop": {
+    "description": "Lite app: vehicles.atStop"
+  },
+  "vehiclesStopped": "Stopped",
+  "@vehiclesStopped": {
+    "description": "Lite app: vehicles.stopped"
+  },
+  "panelClose": "Close",
+  "@panelClose": {
+    "description": "Lite app: panel.close"
+  },
+  "panelRunning": "VEHICLES RUNNING",
+  "@panelRunning": {
+    "description": "Lite app: panel.running"
+  },
+  "panelFrequency": "CURRENT FREQUENCY",
+  "@panelFrequency": {
+    "description": "Lite app: panel.frequency"
+  },
+  "panelEvery": "every ~{n} min",
+  "@panelEvery": {
+    "description": "Lite app: panel.every",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "panelNoService": "no service",
+  "@panelNoService": {
+    "description": "Lite app: panel.noService"
+  },
+  "panelTermini": "TERMINI",
+  "@panelTermini": {
+    "description": "Lite app: panel.termini"
+  },
+  "panelStationsList": "STATIONS",
+  "@panelStationsList": {
+    "description": "Lite app: panel.stationsList"
+  },
+  "panelStopsList": "STOPS",
+  "@panelStopsList": {
+    "description": "Lite app: panel.stopsList"
+  },
+  "panelShow": "Show",
+  "@panelShow": {
+    "description": "Lite app: panel.show"
+  },
+  "panelDepartures": "NEXT DEPARTURES (SIMULATED)",
+  "@panelDepartures": {
+    "description": "Lite app: panel.departures"
+  },
+  "panelNoDepartures": "No departures in the next 2 hours.",
+  "@panelNoDepartures": {
+    "description": "Lite app: panel.noDepartures"
+  },
+  "panelTo": "to {dest}",
+  "@panelTo": {
+    "description": "Lite app: panel.to",
+    "placeholders": {
+      "dest": {
+        "type": "String"
+      }
+    }
+  },
+  "panelAtPlatform": "At platform",
+  "@panelAtPlatform": {
+    "description": "Lite app: panel.atPlatform"
+  },
+  "panelArriving": "Arriving",
+  "@panelArriving": {
+    "description": "Lite app: panel.arriving"
+  },
+  "panelMinutes": "{n} min",
+  "@panelMinutes": {
+    "description": "Lite app: panel.minutes",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "panelArrivalAt": "arr. {time}",
+  "@panelArrivalAt": {
+    "description": "Lite app: panel.arrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "panelVehicleTo": "{mode} to {dest}",
+  "@panelVehicleTo": {
+    "description": "Lite app: panel.vehicleTo",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "dest": {
+        "type": "String"
+      }
+    }
+  },
+  "panelSpeed": "SEGMENT AVG SPEED",
+  "@panelSpeed": {
+    "description": "Lite app: panel.speed"
+  },
+  "panelTerminusArrival": "TERMINUS ARRIVAL",
+  "@panelTerminusArrival": {
+    "description": "Lite app: panel.terminusArrival"
+  },
+  "panelNextStop": "Next stop in {time}",
+  "@panelNextStop": {
+    "description": "Lite app: panel.nextStop",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "panelStoppedAt": "Stopped at {station}",
+  "@panelStoppedAt": {
+    "description": "Lite app: panel.stoppedAt",
+    "placeholders": {
+      "station": {
+        "type": "String"
+      }
+    }
+  },
+  "panelLessThanMinute": "< 1 min",
+  "@panelLessThanMinute": {
+    "description": "Lite app: panel.lessThanMinute"
+  },
+  "panelUpcoming": "UPCOMING STOPS",
+  "@panelUpcoming": {
+    "description": "Lite app: panel.upcoming"
+  },
+  "timelineLabel": "Simulation timeline",
+  "@timelineLabel": {
+    "description": "Lite app: timeline.label"
+  },
+  "timelinePresets": "Scenarios:",
+  "@timelinePresets": {
+    "description": "Lite app: timeline.presets"
+  },
+  "timelineMorning": "🌅 Morning rush (07:30)",
+  "@timelineMorning": {
+    "description": "Lite app: timeline.morning"
+  },
+  "timelineAfternoon": "☀️ Afternoon (14:00)",
+  "@timelineAfternoon": {
+    "description": "Lite app: timeline.afternoon"
+  },
+  "timelineEvening": "🌇 Evening rush (18:00)",
+  "@timelineEvening": {
+    "description": "Lite app: timeline.evening"
+  },
+  "timelineNight": "🌌 Evening (23:00)",
+  "@timelineNight": {
+    "description": "Lite app: timeline.night"
+  },
+  "timelineAfterMidnight": "🌙 After midnight (00:30)",
+  "@timelineAfterMidnight": {
+    "description": "Lite app: timeline.afterMidnight"
+  },
+  "appTitle": "Milano Transit Simulator",
+  "statusLoading": "Loading the timetable…",
+  "statusOfficial": "ATM official timetable",
+  "statusOfficialRelease": "ATM official timetable · release {release}",
+  "@statusOfficialRelease": {
+    "description": "GTFS release of the official timetable",
+    "placeholders": {
+      "release": {
+        "type": "String"
+      }
+    }
+  },
+  "statusFailed": "The timetable could not be loaded. Retrying…",
+  "statusSimulated": "Simulated positions, not live",
+  "statusDateLine": "{date} · {dayType}",
+  "@statusDateLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "dayType": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeAppEstimated": "Official timetable not available: every line shows estimated times (winter 2024–25 service levels).",
+  "@noticeAppEstimated": {
+    "description": "ADR 0006: no valid feed, every line estimated"
+  },
+  "noticeLineEstimated": "Estimated times: ATM's official timetable does not cover this line today. Departures are computed from the winter 2024–25 service levels.",
+  "@noticeLineEstimated": {
+    "description": "ADR 0006: one line past its coverage (line sheet, departure board)"
+  },
+  "noticeLinesEstimated": "{count, plural, =1{Estimated times on {lines}: the official timetable does not cover this line today.} other{Estimated times on {lines}: the official timetable does not cover these lines today.}}",
+  "@noticeLinesEstimated": {
+    "description": "ADR 0006: metro lines on the map past their coverage",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "lines": {
+        "type": "String"
+      }
+    }
+  }
+}

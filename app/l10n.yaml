@@ -1,0 +1,6 @@
+# gen-l10n: ARB files ported from the Lite app's js/i18n.js (F4), now the source of the app's texts.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+nullable-getter: false
+format: true
