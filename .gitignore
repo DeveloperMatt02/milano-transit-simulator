@@ -28,3 +28,6 @@ Thumbs.db
 .claude/agents/impeccable-*.md
 .claude/settings.local.json
 .impeccable/config.local.json
+
+# Preview servers of the Claude desktop app (local)
+.claude/launch.json

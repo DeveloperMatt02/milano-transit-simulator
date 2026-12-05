@@ -15,6 +15,7 @@ class StatusPanel extends StatelessWidget {
     required this.date,
     required this.status,
     this.feedVersion,
+    this.estimatedLines = const [],
     this.diagnostics,
   });
 
@@ -22,6 +23,10 @@ class StatusPanel extends StatelessWidget {
   final CivilDate date;
   final TimetableStatus status;
   final String? feedVersion;
+
+  /// Lines on the map with estimated times although the official timetable is valid today
+  /// (past their coverage): the per-line notice of ADR 0006.
+  final List<String> estimatedLines;
 
   /// Measurements shown on request (tap on the panel).
   final String? diagnostics;
@@ -81,6 +86,12 @@ class StatusPanel extends StatelessWidget {
                 ),
               ],
             ),
+            if (status == TimetableStatus.official && estimatedLines.isNotEmpty)
+              Text(
+                'Estimated times on ${estimatedLines.join(', ')}: the official timetable does not cover '
+                '${estimatedLines.length == 1 ? 'this line' : 'these lines'} today.',
+                style: text.bodySmall?.copyWith(color: theme.colorScheme.error),
+              ),
             Text('Simulated positions, not live', style: text.labelSmall),
             if (diagnostics != null) ...[
               const SizedBox(height: 6),

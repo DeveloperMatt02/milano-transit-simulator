@@ -28,6 +28,10 @@ void main() {
     expect(day.schedule.sources['M1'], TimetableSource.gtfs);
     expect(day.schedule.sources['15'], TimetableSource.gtfs);
     expect(day.schedule.sources['M2'], TimetableSource.none);
+    // Not shown means not drawn either: only M1 and its stations.
+    expect(day.metroLines.map((l) => l.id), ['M1']);
+    expect(day.metroStations.map((p) => p.id), isNot(contains('tricolore'))); // M4 only
+    expect(day.metroStations.map((p) => p.id), contains('duomo'));
   });
 
   test('a line past its coverage is estimated, with a notice on the line', () {

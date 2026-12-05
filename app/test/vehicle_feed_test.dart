@@ -49,15 +49,34 @@ List<List<double>> _coordinates(Json collection) => [
 ];
 
 void main() {
-  test('pushes only vehicles inside the visible area plus the margin', () {
+  test('above maxPoints, pushes only vehicles inside the visible area plus the margin', () {
     final pushed = <Json>[];
-    final feed = VehicleFeed((c) async => pushed.add(c), margin: 0.2)..bounds = _milan;
+    final feed = VehicleFeed((c) async => pushed.add(c), margin: 0.2, maxPoints: 3)..bounds = _milan;
     // Margin: 0.02° of latitude, 0.04° of longitude.
     feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _colors);
     expect(_coordinates(pushed.single), [
       [9.2, 45.45],
       [9.2, 45.515],
     ]);
+  });
+
+  test('up to maxPoints every vehicle is pushed: none missing while the map is dragged', () {
+    final pushed = <Json>[];
+    final feed = VehicleFeed((c) async => pushed.add(c), maxPoints: 4)..bounds = _milan;
+    feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _colors);
+    expect((pushed.single['features'] as List<Json>).length, 4);
+  });
+
+  test('an update the map rejects is counted and does not block the next ones', () async {
+    var calls = 0;
+    final feed = VehicleFeed((_) async {
+      if (++calls == 1) throw StateError('map gone');
+    });
+    feed.frame([_at(45.45, 9.2)], _colors);
+    await Future<void>.delayed(Duration.zero);
+    feed.frame([_at(45.45, 9.2)], _colors);
+    await Future<void>.delayed(Duration.zero);
+    expect((feed.pushed, feed.failed), (2, 1));
   });
 
   test('without bounds (before the first camera event) every vehicle is pushed', () {

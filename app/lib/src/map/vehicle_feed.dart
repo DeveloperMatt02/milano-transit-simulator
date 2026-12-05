@@ -1,5 +1,7 @@
 /// Pushes vehicle positions to the map within the limits measured in F2 (ADR 0005):
-/// - viewport culling: only vehicles inside the visible area plus a margin;
+/// - viewport culling when there are more than [VehicleFeed.maxPoints] vehicles: only those
+///   inside the visible area plus a margin. Below that every vehicle is pushed, so none is
+///   missing while the map is dragged (the area is known only when the camera stops);
 /// - at most [VehicleFeed.maxPoints] per update, thinned evenly when more are visible;
 /// - one update in flight: a frame that finds the previous update still running is skipped;
 /// - adaptive cadence: every frame while updates fit the frame budget, 10 Hz when they do not.
@@ -62,10 +64,12 @@ class VehicleFeed {
   /// Minimum time between two updates: zero (every frame) or [slowInterval].
   Duration interval = Duration.zero;
 
-  /// Updates sent, frames skipped because one was in flight, points in the last update.
+  /// Updates sent, frames skipped because one was in flight, points in the last update,
+  /// updates the map rejected.
   int pushed = 0;
   int skippedBusy = 0;
   int lastCount = 0;
+  int failed = 0;
 
   /// Average update time (ms, exponential moving average): what the cadence adapts to.
   double get averageUpdateMs => _avgMs;
@@ -80,8 +84,9 @@ class VehicleFeed {
     final last = _lastPush;
     if (last != null && now - last < interval) return;
 
-    final area = bounds?.expanded(margin);
-    final visible = area == null ? vehicles.toList() : [...vehicles.where((v) => area.contains(v.lat, v.lon))];
+    final all = vehicles.toList();
+    final area = all.length <= maxPoints ? null : bounds?.expanded(margin);
+    final visible = area == null ? all : [...all.where((v) => area.contains(v.lat, v.lon))];
     final shown = thin(visible, maxPoints);
     lastCount = shown.length;
     _inFlight = true;
@@ -89,7 +94,7 @@ class VehicleFeed {
     pushed++;
     final started = _watch.elapsed;
     unawaited(
-      _push(vehiclesGeoJson(shown, colors)).whenComplete(() {
+      _push(vehiclesGeoJson(shown, colors)).then<void>((_) {}, onError: (Object _) => failed++).whenComplete(() {
         _inFlight = false;
         _record((_watch.elapsed - started).inMicroseconds / 1000);
       }),

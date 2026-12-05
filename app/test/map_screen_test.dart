@@ -66,7 +66,16 @@ void main() {
 
     expect(find.text('10:00:00'), findsOneWidget);
     expect(find.text('ATM official timetable · release 999'), findsOneWidget);
-    expect(find.textContaining('estimated'), findsNothing);
+    expect(find.textContaining('stimat'), findsNothing);
+    expect(find.textContaining('Estimated'), findsNothing);
+  });
+
+  testWidgets('a metro line past its coverage: per-line notice under the official timetable', (tester) async {
+    final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
+    await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(gtfs, GtfsOrigin.cache));
+
+    expect(find.text('ATM official timetable · release 999'), findsOneWidget);
+    expect(find.text('Estimated times on M1: the official timetable does not cover this line today.'), findsOneWidget);
   });
 
   testWidgets('at 03:00 the next service date is loaded', (tester) async {

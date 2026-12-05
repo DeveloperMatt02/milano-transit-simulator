@@ -26,6 +26,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   VehicleFeed? _feed;
   ServiceDay? _networkShown;
   Duration _lastUiUpdate = Duration.zero;
+  final Stopwatch _positionsWatch = Stopwatch();
+  double _positionsMs = 0;
 
   @override
   void initState() {
@@ -63,10 +65,12 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
             .read(feedStatsProvider.notifier)
             .set(
               FeedStats(
+                positionsMs: _positionsMs,
                 shown: feed.lastCount,
                 averageUpdateMs: feed.averageUpdateMs,
                 interval: feed.interval,
                 skipped: feed.skippedBusy,
+                failed: feed.failed,
               ),
             );
       }
@@ -79,8 +83,12 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       _networkShown = day;
       unawaited(map.showNetwork(lines: metroLinesGeoJson(day), stations: metroStationsGeoJson(day)));
     }
-    final vehicles = day.engine.activeVehicles(clock.simTime).where((v) => v.trip.mode == TransitMode.metro);
-    feed.frame(vehicles, day.lineColors);
+    _positionsWatch
+      ..reset()
+      ..start();
+    final running = day.engine.activeVehicles(clock.simTime);
+    _positionsMs = _positionsMs * 0.9 + _positionsWatch.elapsedMicroseconds / 1000 * 0.1;
+    feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), day.lineColors);
   }
 
   @override
@@ -124,14 +132,21 @@ class _Status extends ConsumerWidget {
         date: date,
         status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
         feedVersion: value?.feedVersion,
+        estimatedLines: value == null || !value.schedule.feedCoversDate
+            ? const []
+            : [
+                for (final line in value.metroLines)
+                  if (value.schedule.sources[line.id] == TimetableSource.synthetic) line.id,
+              ],
         diagnostics: !ref.watch(diagnosticsProvider) || value == null
             ? null
             : [
                 'day built in ${value.buildTime.inMilliseconds} ms · ${value.schedule.trips.length} trips',
                 if (stats != null)
-                  'map: ${stats.shown} vehicles · update ${stats.averageUpdateMs.toStringAsFixed(1)} ms · '
+                  'positions ${stats.positionsMs.toStringAsFixed(1)} ms · map: ${stats.shown} vehicles · '
+                      'update ${stats.averageUpdateMs.toStringAsFixed(1)} ms · '
                       '${stats.interval == Duration.zero ? 'every frame' : '${stats.interval.inMilliseconds} ms'} · '
-                      '${stats.skipped} frames skipped',
+                      '${stats.skipped} frames skipped${stats.failed > 0 ? ' · ${stats.failed} failed' : ''}',
                 if (value.gtfsError != null) 'GTFS error: ${value.gtfsError}',
               ].join('\n'),
       ),

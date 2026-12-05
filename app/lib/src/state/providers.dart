@@ -69,12 +69,22 @@ class SimTimeNotifier extends Notifier<double> {
 
 /// Map update figures for the diagnostics line (refreshed with [simTimeProvider]).
 class FeedStats {
-  const FeedStats({required this.shown, required this.averageUpdateMs, required this.interval, required this.skipped});
+  const FeedStats({
+    required this.positionsMs,
+    required this.shown,
+    required this.averageUpdateMs,
+    required this.interval,
+    required this.skipped,
+    required this.failed,
+  });
 
+  /// Time to compute the positions of every running vehicle (`activeVehicles`), average per frame.
+  final double positionsMs;
   final int shown;
   final double averageUpdateMs;
   final Duration interval;
   final int skipped;
+  final int failed;
 }
 
 final feedStatsProvider = NotifierProvider<FeedStatsNotifier, FeedStats?>(FeedStatsNotifier.new);

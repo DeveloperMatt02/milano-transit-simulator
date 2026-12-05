@@ -121,13 +121,19 @@ ServiceDay buildServiceDay(DayRequest request) {
     return place == null ? null : (place.lat, place.lon);
   }
 
+  // ADR 0006: a line missing from a valid feed is not shown, so it is not drawn either.
+  final drawn = [
+    for (final line in metro.lines.values)
+      if (schedule.sources[line.id] != TimetableSource.none) line,
+  ];
+  final drawnIds = {for (final line in drawn) line.id};
   final feed = dataset?.meta['feed'];
   return ServiceDay(
     date: request.date,
     schedule: schedule,
     engine: engine,
     metroLines: [
-      for (final line in metro.lines.values)
+      for (final line in drawn)
         MetroLineShape(
           id: line.id,
           color: line.color,
@@ -136,7 +142,10 @@ ServiceDay buildServiceDay(DayRequest request) {
           ],
         ),
     ],
-    metroStations: [...metro.stations.keys.map((id) => places[id]).nonNulls],
+    metroStations: [
+      for (final station in metro.stations.values)
+        if (station.lines.any(drawnIds.contains)) ?places[station.id],
+    ],
     lineColors: colors,
     feedVersion: dataset == null ? null : (feed is Map<String, dynamic> ? '${feed['version']}' : '?'),
     gtfsError: gtfsError,
