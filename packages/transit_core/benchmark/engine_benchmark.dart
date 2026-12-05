@@ -23,12 +23,7 @@ const _runs = 60;
 const _activeBudgetMs = 6.0;
 const _boardBudgetMs = 2.0;
 
-Map<String, dynamic> _readJsData(String name) {
-  final text = File('../../js/data/$name').readAsStringSync();
-  final start = text.indexOf('=', text.indexOf('const ')) + 1;
-  final end = text.lastIndexOf('};') + 1;
-  return jsonDecode(text.substring(start, end)) as Map<String, dynamic>;
-}
+Map<String, dynamic> _readJsData(String name) => decodeJsData(File('../../js/data/$name').readAsStringSync());
 
 class _Stats {
   _Stats(List<double> samples) : sorted = [...samples]..sort();

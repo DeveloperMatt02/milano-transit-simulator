@@ -5,6 +5,7 @@
 /// fallback when the GTFS feed does not cover a line on a date (ADR 0002, ADR 0004).
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'calendar.dart';
@@ -13,6 +14,16 @@ import 'time.dart';
 import 'trip.dart';
 
 // ----------------------------------------------------------------------------------- data
+
+/// Decodes a data file of the Lite app (`js/data/*.js`: comments, then `const NAME = {...};`)
+/// as JSON. The tests, the benchmark and the Flutter app's asset tool read the same files.
+Map<String, dynamic> decodeJsData(String source) {
+  final declaration = source.indexOf('const ');
+  final start = declaration < 0 ? -1 : source.indexOf('=', declaration);
+  final end = source.lastIndexOf('};');
+  if (start < 0 || end < start) throw const FormatException('expected `const NAME = {...};`');
+  return jsonDecode(source.substring(start + 1, end + 1)) as Map<String, dynamic>;
+}
 
 class MetroStation {
   const MetroStation({

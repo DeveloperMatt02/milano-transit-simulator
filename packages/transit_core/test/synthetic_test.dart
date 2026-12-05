@@ -8,6 +8,14 @@ void main() {
   final scheduler = newScheduler();
   final weekday = scheduler.generateMetroSchedule(DayType.weekday);
 
+  test('js/data files decode as JSON; anything else is rejected', () {
+    expect(decodeJsData('// note = x\nconst A = {"k": {"v": 1}};\n'), {
+      'k': {'v': 1},
+    });
+    expect(() => decodeJsData('{"k": 1}'), throwsFormatException);
+    expect(() => decodeJsData('const A = [1];'), throwsFormatException);
+  });
+
   test('time bands', () {
     expect(timeBand(6 * 3600), TimeBand.mid);
     expect(timeBand(8 * 3600), TimeBand.peak);

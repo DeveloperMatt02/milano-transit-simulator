@@ -7,12 +7,7 @@ import 'package:transit_core/transit_core.dart';
 const repoRoot = '../..';
 
 /// Reads a data file of the JS app (`const NAME = {...};`) as JSON.
-Map<String, dynamic> readJsData(String name) {
-  final text = File('$repoRoot/js/data/$name').readAsStringSync();
-  final start = text.indexOf('=', text.indexOf('const ')) + 1;
-  final end = text.lastIndexOf('};') + 1;
-  return jsonDecode(text.substring(start, end)) as Map<String, dynamic>;
-}
+Map<String, dynamic> readJsData(String name) => decodeJsData(File('$repoRoot/js/data/$name').readAsStringSync());
 
 Map<String, dynamic> readJson(String path) => jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
