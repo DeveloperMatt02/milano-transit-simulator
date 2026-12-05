@@ -3,9 +3,11 @@
 /// Same results as js/simulation-engine.js (checked by the parity tests), with indexes so the
 /// cost no longer grows with the number of trips of the day (F0 review, finding H1):
 /// - trips are bucketed by time (default 5 minutes), so a frame only visits candidate trips;
-/// - every place has the list of (trip, stop) pairs that serve it, for departure boards;
+/// - every place has its visits sorted by departure time, for departure boards (binary search);
 /// - the position inside a trip is found by binary search.
 library;
+
+import 'dart:typed_data';
 
 import 'geo.dart';
 import 'time.dart';
@@ -95,10 +97,11 @@ class TransitEngine {
 
   final Map<int, List<int>> _buckets = {};
 
-  /// place id -> (trip index, stop index) of the first visit of each trip, in trip order.
-  final Map<String, List<(int, int)>> _visits = {};
+  /// place id -> visits (first visit of each trip), sorted by departure time, then trip index.
+  final Map<String, _PlaceVisits> _visits = {};
 
   void _buildIndexes() {
+    final raw = <String, List<(int, int)>>{};
     for (var i = 0; i < trips.length; i++) {
       final trip = trips[i];
       final first = trip.startTime ~/ bucketSeconds;
@@ -108,24 +111,45 @@ class TransitEngine {
       }
       final seen = <String>{};
       for (var s = 0; s < trip.length; s++) {
-        if (seen.add(trip.stopIds[s])) (_visits[trip.stopIds[s]] ??= <(int, int)>[]).add((i, s));
+        if (seen.add(trip.stopIds[s])) (raw[trip.stopIds[s]] ??= <(int, int)>[]).add((i, s));
       }
     }
+    raw.forEach((place, visits) => _visits[place] = _PlaceVisits(trips, visits));
   }
 
   List<int> _candidates(num t) {
-    final set = <int>{
-      ...?_buckets[t.floor() ~/ bucketSeconds],
-      ...?_buckets[(t + secondsPerDay).floor() ~/ bucketSeconds],
-    };
-    return set.toList()..sort();
+    final a = _buckets[t.floor() ~/ bucketSeconds];
+    final b = _buckets[(t + secondsPerDay).floor() ~/ bucketSeconds];
+    if (b == null) return a ?? const <int>[];
+    if (a == null) return b;
+    // Both lists are sorted and duplicate-free: merge them.
+    final out = <int>[];
+    var i = 0;
+    var j = 0;
+    while (i < a.length || j < b.length) {
+      if (j == b.length || (i < a.length && a[i] < b[j])) {
+        out.add(a[i++]);
+      } else if (i == a.length || b[j] < a[i]) {
+        out.add(b[j++]);
+      } else {
+        out.add(a[i++]);
+        j++;
+      }
+    }
+    return out;
   }
 
   /// Every vehicle running at service time [t], in trip order.
-  List<VehicleState> activeVehicles(num t) {
+  List<VehicleState> activeVehicles(num t) => _active(t, null);
+
+  /// Vehicles of one line running at [t].
+  int countActive(String lineId, num t) => _active(t, lineId).length;
+
+  List<VehicleState> _active(num t, String? lineId) {
     final out = <VehicleState>[];
     for (final i in _candidates(t)) {
       final trip = trips[i];
+      if (lineId != null && trip.lineId != lineId) continue;
       num? effective;
       if (t >= trip.startTime && t <= trip.endTime) {
         effective = t;
@@ -139,9 +163,6 @@ class TransitEngine {
     return out;
   }
 
-  /// Vehicles of one line running at [t].
-  int countActive(String lineId, num t) => activeVehicles(t).where((v) => v.lineId == lineId).length;
-
   /// Position and status of [trip] at service time [t]; null when it is not running.
   ///
   /// Same rule as the linear scan of the JS engine: the first stop whose dwell contains [t]
@@ -152,7 +173,7 @@ class TransitEngine {
     var lo = 0;
     var hi = n;
     while (lo < hi) {
-      final mid = (lo + hi) >> 1;
+      final mid = (lo + hi) ~/ 2;
       if (trip.departures[mid] < t) {
         lo = mid + 1;
       } else {
@@ -204,29 +225,42 @@ class TransitEngine {
 
   /// Next departures from a place, grouped by line and destination; trips ending there are
   /// excluded (a train arriving at its terminus does not depart).
+  ///
+  /// Same result as checking every trip that serves the place (JS engine), but the visits are
+  /// sorted by departure time: a binary search finds the first one still to come and the scan
+  /// stops after the horizon.
   List<Departure> departures(String placeId, num t, {int perGroup = 3, int horizon = 7200}) {
+    final visits = _visits[placeId];
+    if (visits == null) return const <Departure>[];
     final results = <(int, Departure)>[];
-    for (final (tripIndex, stopIndex) in _visits[placeId] ?? const <(int, int)>[]) {
-      final trip = trips[tripIndex];
-      if (stopIndex == trip.length - 1) continue;
-      final arrival = trip.arrivals[stopIndex];
-      final departure = trip.departures[stopIndex];
-      for (final offset in const [0, secondsPerDay]) {
-        final now = t + offset;
-        if (departure >= now && arrival <= now + horizon) {
-          final wait = arrival - now;
-          results.add((
-            tripIndex,
-            Departure(
-              trip: trip,
-              arrivalTime: arrival - offset,
-              departureTime: departure - offset,
-              waitSeconds: wait < 0 ? 0 : wait,
-              atPlatform: wait <= 0,
-            ),
-          ));
-          break;
+    final today = <int>{};
+    for (final offset in const [0, secondsPerDay]) {
+      final now = t + offset;
+      final last = now + horizon + visits.maxDwell;
+      for (var k = visits.firstDepartingAtOrAfter(now); k < visits.length; k++) {
+        final departure = visits.departures[k];
+        if (departure > last) break;
+        final tripIndex = visits.tripIndexes[k];
+        final trip = trips[tripIndex];
+        final arrival = trip.arrivals[visits.stopIndexes[k]];
+        if (arrival > now + horizon) continue;
+        // A trip counts once, with the first offset that matches (as in the JS engine).
+        if (offset == 0) {
+          today.add(tripIndex);
+        } else if (today.contains(tripIndex)) {
+          continue;
         }
+        final wait = arrival - now;
+        results.add((
+          tripIndex,
+          Departure(
+            trip: trip,
+            arrivalTime: arrival - offset,
+            departureTime: departure - offset,
+            waitSeconds: wait < 0 ? 0 : wait,
+            atPlatform: wait <= 0,
+          ),
+        ));
       }
     }
     results.sort((a, b) {
@@ -242,5 +276,60 @@ class TransitEngine {
       if (seen < perGroup) out.add(d);
     }
     return out;
+  }
+}
+
+/// The visits of one place (first visit of each trip, terminus visits left out), as parallel
+/// arrays sorted by departure time and then trip index.
+class _PlaceVisits {
+  factory _PlaceVisits(List<Trip> trips, List<(int, int)> visits) {
+    final kept = [
+      for (final v in visits)
+        if (v.$2 != trips[v.$1].length - 1) v,
+    ]..sort((a, b) {
+        final byDeparture = trips[a.$1].departures[a.$2].compareTo(trips[b.$1].departures[b.$2]);
+        return byDeparture != 0 ? byDeparture : a.$1.compareTo(b.$1);
+      });
+    final tripIndexes = Int32List(kept.length);
+    final stopIndexes = Int32List(kept.length);
+    final departures = Int32List(kept.length);
+    var maxDwell = 0;
+    for (var k = 0; k < kept.length; k++) {
+      final (tripIndex, stopIndex) = kept[k];
+      final trip = trips[tripIndex];
+      tripIndexes[k] = tripIndex;
+      stopIndexes[k] = stopIndex;
+      departures[k] = trip.departures[stopIndex];
+      final dwell = trip.departures[stopIndex] - trip.arrivals[stopIndex];
+      if (dwell > maxDwell) maxDwell = dwell;
+    }
+    return _PlaceVisits._(tripIndexes, stopIndexes, departures, maxDwell);
+  }
+
+  _PlaceVisits._(this.tripIndexes, this.stopIndexes, this.departures, this.maxDwell);
+
+  final Int32List tripIndexes;
+  final Int32List stopIndexes;
+  final Int32List departures;
+
+  /// Longest dwell at this place: a visit departing after `t + horizon + maxDwell` cannot
+  /// arrive within the horizon.
+  final int maxDwell;
+
+  int get length => departures.length;
+
+  /// Index of the first visit with `departure >= t` (or [length]).
+  int firstDepartingAtOrAfter(num t) {
+    var lo = 0;
+    var hi = departures.length;
+    while (lo < hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (departures[mid] < t) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
   }
 }

@@ -32,6 +32,37 @@ List<String> _bruteForce(List<Trip> trips, num t) => [
         if (isActiveAt(trip.startTime, trip.endTime, t)) trip.id,
     ];
 
+/// Departure board computed like js/simulation-engine.js: every trip serving the place is
+/// checked (first visit only, terminus excluded), today first, then with +24 h.
+List<String> _bruteForceBoard(List<Trip> trips, String placeId, num t, {int perGroup = 3, int horizon = 7200}) {
+  final sorted = sortTripsByStart(trips);
+  final results = <(int, int, Trip, num)>[]; // (arrival on the board's day, trip index, trip, wait)
+  for (var i = 0; i < sorted.length; i++) {
+    final trip = sorted[i];
+    final s = trip.stopIds.indexOf(placeId);
+    if (s < 0 || s == trip.length - 1) continue;
+    for (final offset in const [0, secondsPerDay]) {
+      final now = t + offset;
+      if (trip.departures[s] >= now && trip.arrivals[s] <= now + horizon) {
+        results.add((trip.arrivals[s] - offset, i, trip, trip.arrivals[s] - now));
+        break;
+      }
+    }
+  }
+  results.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+  final perKey = <String, int>{};
+  return [
+    for (final (arrival, _, trip, wait) in results)
+      if ((perKey['${trip.lineId}|${trip.to}'] = (perKey['${trip.lineId}|${trip.to}'] ?? 0) + 1) <= perGroup)
+        '${trip.id}@$arrival/${wait < 0 ? 0 : wait}',
+  ];
+}
+
+List<String> _board(TransitEngine engine, String placeId, num t, {int perGroup = 3, int horizon = 7200}) => [
+      for (final d in engine.departures(placeId, t, perGroup: perGroup, horizon: horizon))
+        '${d.trip.id}@${d.arrivalTime}/${d.waitSeconds}',
+    ];
+
 void main() {
   group('vehicleState', () {
     final trip = _trip('t1', ['a', 'b', 'c'], [36000, 36300, 36600], [36000, 36330, 36600]);
@@ -223,6 +254,60 @@ void main() {
       final loop = _trip('loop', ['a', 'b', 'a', 'c'], [36000, 36300, 36600, 36900], [36000, 36300, 36600, 36900]);
       final board = TransitEngine([loop], places).departures('a', 35000);
       expect(board.single.arrivalTime, 36000);
+    });
+
+    test('with a horizon near 24 h a trip matching both passes is listed once, from today', () {
+      final late = _trip('late', ['a', 'b', 'c'], [96000, 97500, 98000], [96000, 97520, 98000]);
+      final board = TransitEngine([late], places).departures('b', 10800, horizon: 90000);
+      expect(board.single.arrivalTime, 97500);
+      expect(board.single.waitSeconds, 97500 - 10800);
+      expect(
+        _board(TransitEngine([late], places), 'b', 10800, horizon: 90000),
+        _bruteForceBoard([late], 'b', 10800, horizon: 90000),
+      );
+    });
+
+    test('a long dwell that starts inside the horizon and ends after it is on the board', () {
+      // Arrival at b 7,000 s ahead (inside the 7,200 s horizon), departure 7,400 s ahead.
+      final dwell = _trip('d', ['a', 'b', 'c'], [42000, 43000, 44000], [42000, 43400, 44000]);
+      final engine = TransitEngine([dwell], places);
+      expect(engine.departures('b', 36000).single.waitSeconds, 7000);
+      expect(engine.departures('b', 36000, horizon: 6999), isEmpty);
+    });
+
+    test('same boards as checking every trip (synthetic weekday metro)', () {
+      final trips = newScheduler().generateMetroSchedule(DayType.weekday);
+      final engine = TransitEngine(trips, metroPlaces());
+      final ids = trips.expand((t) => t.stopIds).toSet().toList()..sort();
+      var checked = 0;
+      for (var p = 0; p < ids.length; p += 7) {
+        for (var t = serviceDayStart; t < serviceDayEnd; t += 1777) {
+          final expected = _bruteForceBoard(trips, ids[p], t);
+          expect(_board(engine, ids[p], t), expected, reason: '${ids[p]} t=$t');
+          checked += expected.length;
+        }
+      }
+      expect(checked, greaterThan(1000));
+    });
+
+    test('same boards as checking every trip (surface lines with dwells, early morning, small horizon)', () {
+      final scheduler = newScheduler();
+      final trips = [
+        for (final line in ['90', '91', '15', '125']) ...scheduler.generateSurfaceSchedule(line, DayType.weekday),
+      ];
+      final engine = TransitEngine(trips, surfacePlaces());
+      final ids = trips.expand((t) => t.stopIds).toSet().toList()..sort();
+      for (var p = 0; p < ids.length; p += 11) {
+        for (final t in [serviceDayStart, serviceDayStart + 1800.5, 30000, 61234.25, 86000, serviceDayEnd - 1]) {
+          for (final horizon in [600, 7200]) {
+            expect(
+              _board(engine, ids[p], t, horizon: horizon, perGroup: 2),
+              _bruteForceBoard(trips, ids[p], t, horizon: horizon, perGroup: 2),
+              reason: '${ids[p]} t=$t horizon=$horizon',
+            );
+          }
+        }
+      }
     });
   });
 }
