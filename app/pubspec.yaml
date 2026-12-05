@@ -1,0 +1,31 @@
+name: milano_transit
+description: >-
+  Milano Transit Simulator: Milan's public transport network moving on a map, from the city's
+  planned GTFS timetable (estimated times where it does not cover a line).
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.0
+  flutter: 3.47.7 # pinned (ADR 0005), as in CI
+
+# Versions published at least two weeks before they were adopted; pubspec.lock is committed.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  http: ^1.6.0
+  maplibre_gl: ^0.27.1 # the version measured in F2 (ADR 0005); 0.28 needs a new decision
+  path_provider: ^2.1.6
+  transit_core:
+    path: ../packages/transit_core
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/

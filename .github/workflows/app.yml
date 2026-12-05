@@ -1,0 +1,87 @@
+name: Flutter app
+
+# F4: the Flutter app in app/. Checks that the synthetic-timetable assets match js/data,
+# formatting, analysis, unit/widget/golden tests and the web build; then builds an arm64
+# release APK (signed with the debug key until F5) for the author's phone.
+on:
+  push:
+    paths:
+      - "app/**"
+      - "packages/transit_core/**"
+      - "js/data/**"
+      - ".github/workflows/app.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "packages/transit_core/**"
+      - "js/data/**"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze, test, build web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7 # pinned (ADR 0005)
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get --enforce-lockfile
+      - name: Synthetic data assets up to date with js/data
+        run: dart run tool/sync_synthetic_data.dart --check
+      - name: Formatting (dart format, line length 120)
+        run: dart format --output=none --set-exit-if-changed --line-length 120 lib test tool
+      - run: flutter analyze
+      - run: flutter test --reporter expanded
+      - name: Build web
+        run: flutter build web --release
+      - name: Sizes
+        shell: bash
+        run: |
+          echo "- web build: $(du -sh build/web | cut -f1) (main.dart.js $(du -h build/web/main.dart.js | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android APK (arm64)
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21" # maplibre_gl's Android build targets Java 21
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Build release APK (arm64)
+        shell: bash
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          mkdir -p apk-out
+          cp build/app/outputs/flutter-apk/app-release.apk "apk-out/milano-transit-${GITHUB_SHA::7}.apk"
+          echo "- APK: $(du -h apk-out/*.apk | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-arm64
+          path: app/apk-out/*.apk
+          retention-days: 30
