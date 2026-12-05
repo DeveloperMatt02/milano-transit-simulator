@@ -164,6 +164,13 @@ class Build(unittest.TestCase):
         self.assertEqual(m1["coverage_end"], "2026-10-11")
         self.assertEqual(t15["coverage_end"], "2026-10-07")  # tram feed expires earlier
         self.assertEqual(b90["coverage_end"], "2026-10-11")
+        # First date with trips in the whole feed, even before the window (service `old`).
+        self.assertEqual(m1["coverage_start"], "2026-09-01")
+        self.assertEqual((t15["coverage_start"], b90["coverage_start"], n25["coverage_start"]), ("2026-10-05",) * 3)
+
+    def test_window_longer_than_the_mask_limit_is_rejected(self):
+        with self.assertRaises(ValueError):
+            g.build(g.GtfsSource(FIXTURE), dt.date(2026, 10, 5), g.MAX_WINDOW_DAYS + 1)
 
     def test_window_filters_trips_and_dedups_profiles(self):
         self.assertEqual(len(self.trips()), 7)  # m1_old is outside the window
@@ -348,6 +355,17 @@ class CommandLine(unittest.TestCase):
     def test_rejects_empty_window(self):
         with self.assertRaises(SystemExit):
             g.main(["--gtfs", str(FIXTURE), "--out", str(self.tmp), "--days", "0"])
+
+    def test_rejects_window_over_the_mask_limit(self):
+        # --days plus the previous service day must fit in 52 bits (exact integers in JS).
+        with self.assertRaises(SystemExit):
+            g.main(["--gtfs", str(FIXTURE), "--out", str(self.tmp), "--days", str(g.MAX_WINDOW_DAYS)])
+        code = g.main(["--gtfs", str(FIXTURE), "--out", str(self.tmp), "--start", "2026-10-06",
+                       "--days", str(g.MAX_WINDOW_DAYS - 1)])
+        self.assertEqual(code, 0)
+        timetable = json.loads((self.tmp / "timetable.json").read_text(encoding="utf-8"))
+        self.assertEqual(timetable["window"]["days"], g.MAX_WINDOW_DAYS)
+        self.assertLess(max(timetable["services"]), 2**53)
 
     def test_missing_feed(self):
         self.assertEqual(g.main(["--gtfs", str(self.tmp / "nope.zip"), "--out", str(self.tmp)]), 1)
