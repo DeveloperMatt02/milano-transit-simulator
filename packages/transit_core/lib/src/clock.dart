@@ -9,7 +9,9 @@ class SimulationClock {
   SimulationClock({DateTime Function()? now, double Function()? monotonicMs})
       : _now = now ?? DateTime.now,
         _monotonicMs = monotonicMs ?? _stopwatchMs {
-    simTime = realServiceTime();
+    final current = milanNow;
+    simTime = current.serviceTime;
+    _lastServiceDate = current.serviceDate;
     _lastTick = _monotonicMs();
   }
 
@@ -23,6 +25,7 @@ class SimulationClock {
   bool isPlaying = true;
   double speed = 1;
   late double simTime;
+  late CivilDate _lastServiceDate;
   late double _lastTick;
 
   /// Milan wall clock now.
@@ -31,12 +34,16 @@ class SimulationClock {
   /// Current wall-clock time on the service-day timeline.
   double realServiceTime() => milanNow.serviceTime;
 
+  /// Switches between real-time and manual mode. Switching to real time syncs the service
+  /// date: the caller loads the timetable of [milanNow] itself, [tick] does not report it.
   void setRealTimeMode(bool active) {
     isRealTime = active;
     if (active) {
       speed = 1;
       isPlaying = true;
-      simTime = realServiceTime();
+      final current = milanNow;
+      simTime = current.serviceTime;
+      _lastServiceDate = current.serviceDate;
     }
     _lastTick = _monotonicMs();
   }
@@ -54,6 +61,9 @@ class SimulationClock {
   }
 
   void setSpeed(double value) {
+    if (value <= 0 || !value.isFinite) {
+      throw ArgumentError.value(value, 'value', 'speed must be finite and positive');
+    }
     if (!isRealTime) speed = value;
     _lastTick = _monotonicMs();
   }
@@ -66,17 +76,24 @@ class SimulationClock {
     return (serviceDayStart + (r >= span ? 0 : r)).toDouble();
   }
 
-  /// Advances the clock; returns true when the service day rolled over (27:00 -> 03:00).
+  /// Advances the clock; returns true when the service day rolled over (27:00 -> 03:00,
+  /// or onto a different service date after the app/tab was suspended in real-time mode).
   bool tick() {
     final now = _monotonicMs();
     final dt = (now - _lastTick) / 1000;
     _lastTick = now;
-    final before = simTime;
     if (isRealTime) {
-      simTime = realServiceTime();
-    } else if (isPlaying) {
-      simTime = wrap(simTime + dt * speed);
+      final current = milanNow;
+      simTime = current.serviceTime;
+      final rolled = current.serviceDate != _lastServiceDate;
+      _lastServiceDate = current.serviceDate;
+      return rolled;
     }
-    return simTime < before - 3600;
+    if (isPlaying) {
+      final next = simTime + dt * speed;
+      simTime = wrap(next);
+      return next >= serviceDayEnd;
+    }
+    return false;
   }
 }

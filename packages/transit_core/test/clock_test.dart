@@ -34,6 +34,43 @@ void main() {
       expect(clock.isPlaying, isTrue);
       expect(clock.simTime, 12 * 3600); // CET, UTC+1
     });
+
+    test('tick reports the service day change at 03:00 once', () {
+      var now = DateTime.utc(2026, 10, 11, 0, 59); // 02:59 CEST, service day 10-10
+      final clock = SimulationClock(now: () => now);
+      expect(clock.tick(), isFalse);
+      now = DateTime.utc(2026, 10, 11, 1, 1); // 03:01, service day 10-11
+      expect(clock.tick(), isTrue);
+      expect(clock.simTime, 3 * 3600 + 60);
+      expect(clock.tick(), isFalse);
+    });
+
+    test('tick reports a new service day after a long suspension', () {
+      // Suspended at 22:00 and resumed at 21:00 the next day: the time of day went down by
+      // one hour only, but the timetable of the new service day is needed.
+      var now = DateTime.utc(2026, 10, 12, 20);
+      final clock = SimulationClock(now: () => now);
+      now = DateTime.utc(2026, 10, 13, 19);
+      expect(clock.tick(), isTrue);
+      expect(clock.milanNow.serviceDate, CivilDate(2026, 10, 13));
+    });
+
+    test('setRealTimeMode resyncs the service date (the caller reloads the timetable itself)', () {
+      var now = DateTime.utc(2026, 10, 12, 20);
+      final clock = SimulationClock(now: () => now)..setTime(40000);
+      now = DateTime.utc(2026, 10, 13, 8);
+      clock.setRealTimeMode(true);
+      expect(clock.tick(), isFalse);
+    });
+  });
+
+  test('setSpeed rejects zero, negative and non-finite speeds', () {
+    final clock = SimulationClock(now: () => DateTime.utc(2026, 10, 10, 8))..setTime(36000);
+    for (final bad in [0.0, -1.0, double.nan, double.infinity, double.negativeInfinity]) {
+      expect(() => clock.setSpeed(bad), throwsArgumentError, reason: '$bad');
+    }
+    clock.setSpeed(60);
+    expect(clock.speed, 60);
   });
 
   group('manual mode', () {
