@@ -257,6 +257,13 @@ graph LR
   - the next 8 stops, with `~` on estimated times.
 
   The vehicle is drawn larger, with a ring, and `VehicleFeed` always pushes it, culled or thinned or not. The camera zooms to 14 on it, then recentres whenever it leaves the area the panels leave free (`camera_math.dart`: MapLibre's 512-pixel tiles, covered edges computed when needed). The details close when its trip ends.
+* **Time travel.** The status panel has the "real time" switch. Off, a bar offers the Lite app's controls:
+  - play and pause;
+  - speeds from 1× to 60×;
+  - a slider over the service day (03:00 → 03:00, 30 s steps);
+  - the scenarios, with icons instead of the Lite app's emoji, which would download a colour emoji font on the web.
+
+  The day is a date, by the author's decision, because the official timetable is by date: Today, Tomorrow, Next Saturday, Next Sunday or holiday, or a calendar (a week back, 60 days ahead). Dates outside the feed get the estimated timetable and its notice. `SimControlsNotifier` drives `SimulationClock` and `serviceDateProvider`, which addresses F3 review L7; back to real time restores Milan's time and today's service date.
 * **Diagnostics.** Tapping the status panel shows the build time of the day and the map update figures, for measuring on a phone.
 * **Notices (ADR 0006).** The status panel shows the official timetable with its release, the app-wide notice when the feed is not valid, and the names of the metro lines with estimated times under a valid feed. Lines missing from a valid feed are neither drawn nor animated.
-* **So far:** metro lines, stations and vehicles; Noorda light and dark; Italian and English; station details with the departure board; vehicle tracking. Time travel, search, settings and accessibility follow in this order. The diagnostics line stays in English.
+* **So far:** metro lines, stations and vehicles; Noorda light and dark; Italian and English; station details with the departure board; vehicle tracking; time travel. Search, settings and accessibility follow in this order. The diagnostics line stays in English.
