@@ -30,8 +30,10 @@ void main() {
     expect(day.schedule.sources['M2'], TimetableSource.none);
     // Not shown means not drawn either: only M1 and its stations.
     expect(day.metroLines.map((l) => l.id), ['M1']);
-    expect(day.metroStations.map((p) => p.id), isNot(contains('tricolore'))); // M4 only
-    expect(day.metroStations.map((p) => p.id), contains('duomo'));
+    expect(day.metroStations.map((s) => s.place.id), isNot(contains('tricolore'))); // M4 only
+    final duomo = day.metroStations.firstWhere((s) => s.place.id == 'duomo');
+    expect(duomo.lines, ['M1']); // M3 is not drawn
+    expect(duomo.isInterchange, isFalse);
   });
 
   test('a line past its coverage is estimated, with a notice on the line', () {
@@ -60,11 +62,11 @@ void main() {
     final day = build(CivilDate(2026, 12, 9));
     expect(day.metroLines.map((l) => l.id), containsAll(['M1', 'M2', 'M3', 'M4', 'M5']));
     final m1 = day.metroLines.firstWhere((l) => l.id == 'M1');
-    expect(m1.color, startsWith('#'));
     expect(m1.paths.every((p) => p.length > 1), isTrue);
-    final station = day.metroStations.firstWhere((p) => p.id == 'duomo');
-    expect(m1.paths.expand((p) => p), contains((station.lat, station.lon)));
-    expect(day.lineColors['M3'], isNotNull);
+    final station = day.metroStations.firstWhere((s) => s.place.id == 'duomo');
+    expect(m1.paths.expand((p) => p), contains((station.place.lat, station.place.lon)));
+    expect(station.lines, ['M1', 'M3']);
+    expect(station.isInterchange, isTrue);
   });
 
   test('in the background (an isolate on the VM) the result is the same', () async {

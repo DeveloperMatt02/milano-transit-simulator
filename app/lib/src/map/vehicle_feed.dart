@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:transit_core/transit_core.dart';
 
+import '../theme/noorda.dart';
 import 'geojson.dart';
 
 /// A latitude/longitude box (the visible map area).
@@ -75,7 +76,7 @@ class VehicleFeed {
   double get averageUpdateMs => _avgMs;
 
   /// Called every frame with the vehicles to show.
-  void frame(Iterable<VehicleState> vehicles, Map<String, String> colors) {
+  void frame(Iterable<VehicleState> vehicles, TransitPalette palette) {
     if (_inFlight) {
       skippedBusy++;
       return;
@@ -94,7 +95,7 @@ class VehicleFeed {
     pushed++;
     final started = _watch.elapsed;
     unawaited(
-      _push(vehiclesGeoJson(shown, colors)).then<void>((_) {}, onError: (Object _) => failed++).whenComplete(() {
+      _push(vehiclesGeoJson(shown, palette)).then<void>((_) {}, onError: (Object _) => failed++).whenComplete(() {
         _inFlight = false;
         _record((_watch.elapsed - started).inMicroseconds / 1000);
       }),

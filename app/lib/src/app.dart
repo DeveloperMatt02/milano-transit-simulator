@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'state/providers.dart';
+import 'theme/noorda.dart';
 import 'ui/map_screen.dart';
 
-class MilanoTransitApp extends StatelessWidget {
+class MilanoTransitApp extends ConsumerWidget {
   const MilanoTransitApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
     title: 'Milano Transit Simulator',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF1C6DD0)),
+    theme: noordaTheme(Brightness.light),
+    darkTheme: noordaTheme(Brightness.dark),
+    themeMode: ref.watch(themeModeProvider),
     home: const MapScreen(),
   );
 }

@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -104,4 +105,15 @@ class DiagnosticsNotifier extends Notifier<bool> {
   bool build() => false;
 
   void toggle() => state = !state;
+}
+
+/// Noorda light, Noorda dark or Automatic ([ThemeMode.system], the default as in the Lite app).
+/// The choice is offered and saved by the settings step of F4.
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() => ThemeMode.system;
+
+  void set(ThemeMode mode) => state = mode;
 }

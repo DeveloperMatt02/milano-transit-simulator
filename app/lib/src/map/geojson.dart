@@ -4,13 +4,14 @@ library;
 import 'package:transit_core/transit_core.dart';
 
 import '../sim/service_day.dart';
+import '../theme/noorda.dart';
 
 typedef Json = Map<String, dynamic>;
 
 Json featureCollection(List<Json> features) => {'type': 'FeatureCollection', 'features': features};
 
 /// Metro lines: one LineString per path, colour in `c`, line id in `l`.
-Json metroLinesGeoJson(ServiceDay day) => featureCollection([
+Json metroLinesGeoJson(ServiceDay day, TransitPalette palette) => featureCollection([
   for (final line in day.metroLines)
     for (final path in line.paths)
       {
@@ -21,25 +22,33 @@ Json metroLinesGeoJson(ServiceDay day) => featureCollection([
             for (final (lat, lon) in path) [lon, lat],
           ],
         },
-        'properties': {'c': line.color, 'l': line.id},
+        'properties': {'c': cssHex(palette.lineColor(line.id, TransitMode.metro)), 'l': line.id},
       },
 ]);
 
-/// Metro stations: id in `id`, name in `n`.
-Json metroStationsGeoJson(ServiceDay day) => featureCollection([
+/// Metro stations: id in `id`, name in `n`, ring colour in `c` (the line's, or the interchange
+/// ring), interchange flag in `x`.
+Json metroStationsGeoJson(ServiceDay day, TransitPalette palette) => featureCollection([
   for (final station in day.metroStations)
     {
       'type': 'Feature',
       'geometry': {
         'type': 'Point',
-        'coordinates': [station.lon, station.lat],
+        'coordinates': [station.place.lon, station.place.lat],
       },
-      'properties': {'id': station.id, 'n': station.name},
+      'properties': {
+        'id': station.place.id,
+        'n': station.place.name,
+        'c': cssHex(
+          station.isInterchange ? palette.interchangeRing : palette.lineColor(station.lines.first, TransitMode.metro),
+        ),
+        'x': station.isInterchange,
+      },
     },
 ]);
 
 /// Vehicles: colour in `c`, line in `l`, trip in `t`.
-Json vehiclesGeoJson(Iterable<VehicleState> vehicles, Map<String, String> colors) => featureCollection([
+Json vehiclesGeoJson(Iterable<VehicleState> vehicles, TransitPalette palette) => featureCollection([
   for (final v in vehicles)
     {
       'type': 'Feature',
@@ -47,6 +56,6 @@ Json vehiclesGeoJson(Iterable<VehicleState> vehicles, Map<String, String> colors
         'type': 'Point',
         'coordinates': [v.lon, v.lat],
       },
-      'properties': {'c': colors[v.lineId] ?? '#888888', 'l': v.lineId, 't': v.tripId},
+      'properties': {'c': cssHex(palette.lineColor(v.lineId, v.trip.mode)), 'l': v.lineId, 't': v.tripId},
     },
 ]);

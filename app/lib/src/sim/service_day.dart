@@ -17,16 +17,24 @@ class DayRequest {
 }
 
 /// A metro line as drawn on the map: its paths with the coordinates the engine uses.
+/// Colours come from the theme (lib/src/theme), as in the Lite app.
 class MetroLineShape {
-  const MetroLineShape({required this.id, required this.color, required this.paths});
+  const MetroLineShape({required this.id, required this.paths});
 
   final String id;
 
-  /// `#RRGGBB`.
-  final String color;
-
   /// One list of (lat, lon) per path (trunk and branches).
   final List<List<(double, double)>> paths;
+}
+
+/// A metro station on the map, with the drawn lines that serve it.
+class MetroStationShape {
+  const MetroStationShape({required this.place, required this.lines});
+
+  final Place place;
+  final List<String> lines;
+
+  bool get isInterchange => lines.length > 1;
 }
 
 class ServiceDay {
@@ -36,7 +44,6 @@ class ServiceDay {
     required this.engine,
     required this.metroLines,
     required this.metroStations,
-    required this.lineColors,
     required this.buildTime,
     this.feedVersion,
     this.gtfsError,
@@ -48,10 +55,7 @@ class ServiceDay {
   final List<MetroLineShape> metroLines;
 
   /// Metro stations with the coordinates the engine uses.
-  final List<Place> metroStations;
-
-  /// Line id -> `#RRGGBB`.
-  final Map<String, String> lineColors;
+  final List<MetroStationShape> metroStations;
 
   /// GTFS release (`426`), when a dataset was loaded.
   final String? feedVersion;
@@ -64,14 +68,6 @@ class ServiceDay {
 
   bool get gtfsLoaded => feedVersion != null;
 }
-
-/// Mode colours for lines without one (Lite app: tram orange, trolleybus green, bus blue).
-const _modeColors = {
-  TransitMode.metro: '#888888',
-  TransitMode.tram: '#F28C28',
-  TransitMode.trolleybus: '#2E9E4F',
-  TransitMode.bus: '#1C6DD0',
-};
 
 Map<String, dynamic> _json(String text) => jsonDecode(text) as Map<String, dynamic>;
 
@@ -108,14 +104,6 @@ ServiceDay buildServiceDay(DayRequest request) {
   final places = composer.places();
   final engine = TransitEngine(schedule.trips, places);
 
-  final colors = <String, String>{
-    for (final line in surface.lines.values) canonicalLineId(line.id): line.color,
-    for (final line in metro.lines.values) line.id: line.color,
-  };
-  for (final trip in schedule.trips) {
-    colors.putIfAbsent(trip.lineId, () => _modeColors[trip.mode]!);
-  }
-
   (double, double)? at(String id) {
     final place = places[id];
     return place == null ? null : (place.lat, place.lon);
@@ -136,7 +124,6 @@ ServiceDay buildServiceDay(DayRequest request) {
       for (final line in drawn)
         MetroLineShape(
           id: line.id,
-          color: line.color,
           paths: [
             for (final path in line.paths.values) [...path.map(at).nonNulls],
           ],
@@ -144,9 +131,9 @@ ServiceDay buildServiceDay(DayRequest request) {
     ],
     metroStations: [
       for (final station in metro.stations.values)
-        if (station.lines.any(drawnIds.contains)) ?places[station.id],
+        if (places[station.id] case final place? when station.lines.any(drawnIds.contains))
+          MetroStationShape(place: place, lines: [...station.lines.where(drawnIds.contains)]),
     ],
-    lineColors: colors,
     feedVersion: dataset == null ? null : (feed is Map<String, dynamic> ? '${feed['version']}' : '?'),
     gtfsError: gtfsError,
     buildTime: watch.elapsed,

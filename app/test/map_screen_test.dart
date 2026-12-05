@@ -7,6 +7,7 @@ import 'package:milano_transit/src/map/geojson.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
+import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:transit_core/transit_core.dart';
 
 import 'support/fakes.dart';
@@ -76,6 +77,39 @@ void main() {
 
     expect(find.text('ATM official timetable · release 999'), findsOneWidget);
     expect(find.text('Estimated times on M1: the official timetable does not cover this line today.'), findsOneWidget);
+  });
+
+  testWidgets('Automatic follows the system: dark mode recolours the network; an explicit choice wins', (tester) async {
+    String m1Colour(FakeMap map) =>
+        [
+              for (final f in map.networks.last['features'] as List<Json>)
+                if ((f['properties'] as Json)['l'] == 'M1') (f['properties'] as Json)['c'],
+            ].first
+            as String;
+    Brightness panelBrightness() => Theme.of(tester.element(find.byType(StatusPanel))).brightness;
+
+    final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+    expect(m1Colour(map), '#E2231A');
+    expect(panelBrightness(), Brightness.light);
+
+    // The theme animates (200 ms); the network goes out on the frame after the rebuild.
+    Future<void> settle() async {
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await settle();
+    expect(panelBrightness(), Brightness.dark);
+    expect(m1Colour(map), '#E0261C');
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(StatusPanel)));
+    container.read(themeModeProvider.notifier).set(ThemeMode.light);
+    await settle();
+    expect(panelBrightness(), Brightness.light);
+    expect(m1Colour(map), '#E2231A');
   });
 
   testWidgets('at 03:00 the next service date is loaded', (tester) async {

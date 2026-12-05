@@ -29,3 +29,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/
+    - assets/fonts/Archivo-OFL.txt
+    - assets/fonts/IBMPlexMono-OFL.txt
+  # SIL Open Font License 1.1 (assets/fonts/*-OFL.txt), from github.com/google/fonts.
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-Variable.ttf
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+        - asset: assets/fonts/IBMPlexMono-SemiBold.ttf
+          weight: 600

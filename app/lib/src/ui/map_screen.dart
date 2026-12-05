@@ -10,6 +10,7 @@ import '../map/transit_map.dart';
 import '../map/vehicle_feed.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
+import '../theme/noorda.dart';
 import 'status_panel.dart';
 
 /// The map with the metro network and its vehicles moving, and the status panel on top.
@@ -25,6 +26,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   TransitMapController? _map;
   VehicleFeed? _feed;
   ServiceDay? _networkShown;
+  TransitPalette _palette = noordaLight;
   Duration _lastUiUpdate = Duration.zero;
   final Stopwatch _positionsWatch = Stopwatch();
   double _positionsMs = 0;
@@ -81,18 +83,25 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     if (day == null || map == null || feed == null) return;
     if (!identical(day, _networkShown)) {
       _networkShown = day;
-      unawaited(map.showNetwork(lines: metroLinesGeoJson(day), stations: metroStationsGeoJson(day)));
+      unawaited(
+        map.showNetwork(lines: metroLinesGeoJson(day, _palette), stations: metroStationsGeoJson(day, _palette)),
+      );
     }
     _positionsWatch
       ..reset()
       ..start();
     final running = day.engine.activeVehicles(clock.simTime);
     _positionsMs = _positionsMs * 0.9 + _positionsWatch.elapsedMicroseconds / 1000 * 0.1;
-    feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), day.lineColors);
+    feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), _palette);
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    if (!identical(palette, _palette)) {
+      _palette = palette;
+      _networkShown = null; // push the network again in the new colours
+    }
     final buildMap = ref.watch(transitMapBuilderProvider);
     return Scaffold(
       body: Stack(

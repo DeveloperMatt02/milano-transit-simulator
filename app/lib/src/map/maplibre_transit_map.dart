@@ -1,16 +1,15 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
+import '../theme/noorda.dart';
 import 'geojson.dart';
 import 'transit_map.dart';
 import 'vehicle_feed.dart';
 
-/// OpenFreeMap Positron, the base map of the Lite app's light theme (themes come later in F4).
-const _baseStyle = 'https://tiles.openfreemap.org/styles/positron';
-
 const _empty = {'type': 'FeatureCollection', 'features': <Object>[]};
 
-/// [TransitMapController] on maplibre_gl 0.27 (ADR 0005).
+/// [TransitMapController] on maplibre_gl 0.27 (ADR 0005). The base map style and the paint
+/// colours follow the theme: a theme change recreates the map where the camera was.
 class MapLibreTransitMap extends StatefulWidget {
   const MapLibreTransitMap({super.key, required this.onReady, required this.onBounds});
 
@@ -24,26 +23,36 @@ class MapLibreTransitMap extends StatefulWidget {
 class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements TransitMapController {
   MapLibreMapController? _map;
   bool _layersAdded = false;
+  CameraPosition _camera = const CameraPosition(target: LatLng(milanLat, milanLon), zoom: 11.5);
+  late TransitPalette _palette;
 
   @override
-  Widget build(BuildContext context) => MapLibreMap(
-    styleString: _baseStyle,
-    initialCameraPosition: const CameraPosition(target: LatLng(milanLat, milanLon), zoom: 11.5),
-    minMaxZoomPreference: const MinMaxZoomPreference(9, 18),
-    compassEnabled: false,
-    rotateGesturesEnabled: false,
-    tiltGesturesEnabled: false,
-    trackCameraPosition: true,
-    onMapCreated: (controller) => _map = controller,
-    onStyleLoadedCallback: _onStyleLoaded,
-    onCameraIdle: _reportBounds,
-  );
+  Widget build(BuildContext context) {
+    _palette = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    return MapLibreMap(
+      key: ValueKey(_palette.mapStyle),
+      styleString: _palette.mapStyle,
+      initialCameraPosition: _camera,
+      minMaxZoomPreference: const MinMaxZoomPreference(9, 18),
+      compassEnabled: false,
+      rotateGesturesEnabled: false,
+      tiltGesturesEnabled: false,
+      trackCameraPosition: true,
+      onMapCreated: (controller) {
+        _map = controller;
+        _layersAdded = false;
+      },
+      onStyleLoadedCallback: _onStyleLoaded,
+      onCameraIdle: _onCameraIdle,
+    );
+  }
 
   Future<void> _onStyleLoaded() async {
     final map = _map;
     if (map == null) return;
-    // A style reload drops our sources and layers: add them again.
+    // A style (re)load drops our sources and layers: add them again with this theme's colours.
     _layersAdded = false;
+    final p = _palette;
     await map.addGeoJsonSource('metro-lines', _empty);
     await map.addGeoJsonSource('metro-stations', _empty);
     await map.addGeoJsonSource('vehicles', _empty);
@@ -69,19 +78,34 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     await map.addCircleLayer(
       'metro-stations',
       'metro-stations',
-      const CircleLayerProperties(
-        circleColor: '#FFFFFF',
+      CircleLayerProperties(
+        circleColor: cssHex(p.stationCore),
         circleRadius: [
           Expressions.interpolate,
           ['linear'],
           [Expressions.zoom],
           11,
-          2,
+          [
+            'case',
+            ['get', 'x'],
+            3,
+            2,
+          ],
           15,
-          5,
+          [
+            'case',
+            ['get', 'x'],
+            7,
+            5,
+          ],
         ],
-        circleStrokeColor: '#3A3A3A',
-        circleStrokeWidth: 1.2,
+        circleStrokeColor: ['get', 'c'],
+        circleStrokeWidth: [
+          'case',
+          ['get', 'x'],
+          2,
+          1.5,
+        ],
       ),
       minzoom: 11,
       enableInteraction: false,
@@ -89,7 +113,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     await map.addCircleLayer(
       'vehicles',
       'vehicles',
-      const CircleLayerProperties(
+      CircleLayerProperties(
         circleColor: ['get', 'c'],
         circleRadius: [
           Expressions.interpolate,
@@ -100,7 +124,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
           15,
           7,
         ],
-        circleStrokeColor: '#FFFFFF',
+        circleStrokeColor: cssHex(p.vehicleRing),
         circleStrokeWidth: 1.5,
       ),
       enableInteraction: false,
@@ -108,6 +132,12 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     _layersAdded = true;
     if (!mounted) return;
     widget.onReady(this);
+    await _reportBounds();
+  }
+
+  Future<void> _onCameraIdle() async {
+    final camera = _map?.cameraPosition;
+    if (camera != null) _camera = camera;
     await _reportBounds();
   }
 

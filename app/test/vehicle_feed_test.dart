@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/src/map/geojson.dart';
 import 'package:milano_transit/src/map/vehicle_feed.dart';
+import 'package:milano_transit/src/theme/noorda.dart';
 import 'package:transit_core/transit_core.dart';
 
 final _trip = Trip(
@@ -17,8 +18,19 @@ final _trip = Trip(
   departures: Int32List.fromList([0, 100]),
 );
 
-VehicleState _at(double lat, double lon) => VehicleState(
-  trip: _trip,
+final _tram = Trip(
+  id: 'T2',
+  lineId: '15',
+  mode: TransitMode.tram,
+  from: 'A',
+  to: 'B',
+  stopIds: const ['a', 'b'],
+  arrivals: Int32List.fromList([0, 100]),
+  departures: Int32List.fromList([0, 100]),
+);
+
+VehicleState _at(double lat, double lon, {Trip? trip}) => VehicleState(
+  trip: trip ?? _trip,
   status: VehicleStatus.moving,
   stopIndex: 0,
   lat: lat,
@@ -42,7 +54,7 @@ class _Watch implements Stopwatch {
 }
 
 const _milan = GeoBounds(south: 45.40, west: 9.10, north: 45.50, east: 9.30);
-const _colors = {'M1': '#E2231A'};
+const _palette = noordaLight;
 
 List<List<double>> _coordinates(Json collection) => [
   for (final f in collection['features'] as List<Json>) ((f['geometry'] as Json)['coordinates'] as List<double>),
@@ -53,7 +65,7 @@ void main() {
     final pushed = <Json>[];
     final feed = VehicleFeed((c) async => pushed.add(c), margin: 0.2, maxPoints: 3)..bounds = _milan;
     // Margin: 0.02° of latitude, 0.04° of longitude.
-    feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _colors);
+    feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _palette);
     expect(_coordinates(pushed.single), [
       [9.2, 45.45],
       [9.2, 45.515],
@@ -63,7 +75,7 @@ void main() {
   test('up to maxPoints every vehicle is pushed: none missing while the map is dragged', () {
     final pushed = <Json>[];
     final feed = VehicleFeed((c) async => pushed.add(c), maxPoints: 4)..bounds = _milan;
-    feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _colors);
+    feed.frame([_at(45.45, 9.2), _at(45.515, 9.2), _at(45.53, 9.2), _at(45.45, 9.35)], _palette);
     expect((pushed.single['features'] as List<Json>).length, 4);
   });
 
@@ -72,26 +84,26 @@ void main() {
     final feed = VehicleFeed((_) async {
       if (++calls == 1) throw StateError('map gone');
     });
-    feed.frame([_at(45.45, 9.2)], _colors);
+    feed.frame([_at(45.45, 9.2)], _palette);
     await Future<void>.delayed(Duration.zero);
-    feed.frame([_at(45.45, 9.2)], _colors);
+    feed.frame([_at(45.45, 9.2)], _palette);
     await Future<void>.delayed(Duration.zero);
     expect((feed.pushed, feed.failed), (2, 1));
   });
 
   test('without bounds (before the first camera event) every vehicle is pushed', () {
     final pushed = <Json>[];
-    VehicleFeed((c) async => pushed.add(c)).frame([_at(45.45, 9.2), _at(50, 10)], _colors);
+    VehicleFeed((c) async => pushed.add(c)).frame([_at(45.45, 9.2), _at(50, 10)], _palette);
     expect((pushed.single['features'] as List<Json>).length, 2);
   });
 
-  test('vehicle features carry colour, line and trip', () {
-    final json = vehiclesGeoJson([_at(45.45, 9.2)], _colors);
-    expect((json['features'] as List<Json>).single['properties'], {'c': '#E2231A', 'l': 'M1', 't': 'T1'});
-    expect(
-      (vehiclesGeoJson([_at(45.45, 9.2)], const {})['features'] as List<Json>).single['properties']['c'],
-      '#888888',
-    );
+  test('vehicle features carry the theme colour (metro by line, surface by mode), line and trip', () {
+    final json = vehiclesGeoJson([_at(45.45, 9.2), _at(45.46, 9.2, trip: _tram)], _palette);
+    final [metro, tram] = [for (final f in json['features'] as List<Json>) f['properties'] as Json];
+    expect(metro, {'c': '#E2231A', 'l': 'M1', 't': 'T1'});
+    expect(tram['c'], '#E07800');
+    final dark = vehiclesGeoJson([_at(45.45, 9.2)], noordaDark)['features'] as List<Json>;
+    expect((dark.single['properties'] as Json)['c'], '#E0261C');
   });
 
   test('at most maxPoints, evenly spread and stable', () {
@@ -111,12 +123,12 @@ void main() {
       pending.add(c);
       return c.future;
     });
-    feed.frame([_at(45.45, 9.2)], _colors);
-    feed.frame([_at(45.45, 9.2)], _colors);
+    feed.frame([_at(45.45, 9.2)], _palette);
+    feed.frame([_at(45.45, 9.2)], _palette);
     expect((feed.pushed, feed.skippedBusy), (1, 1));
     pending.single.complete();
     await Future<void>.delayed(Duration.zero);
-    feed.frame([_at(45.45, 9.2)], _colors);
+    feed.frame([_at(45.45, 9.2)], _palette);
     expect(feed.pushed, 2);
   });
 
@@ -125,7 +137,7 @@ void main() {
     var cost = const Duration(milliseconds: 30);
     final feed = VehicleFeed((_) async => watch.now += cost, stopwatch: watch);
     Future<void> frame() async {
-      feed.frame([_at(45.45, 9.2)], _colors);
+      feed.frame([_at(45.45, 9.2)], _palette);
       await Future<void>.delayed(Duration.zero);
     }
 
