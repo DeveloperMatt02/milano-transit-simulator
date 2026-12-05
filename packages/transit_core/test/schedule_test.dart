@@ -72,13 +72,38 @@ void main() {
     });
 
     test('outside the window: synthetic where possible, otherwise no data', () {
-      final day = composer.compose(CivilDate(2026, 10, 12), lines: lines);
+      final day = composer.compose(CivilDate(2026, 10, 12), lines: [...lines, 'XYZ']);
       expect(day.sources, {
         'M1': TimetableSource.synthetic,
         '15': TimetableSource.synthetic,
         '90': TimetableSource.synthetic,
-        'N25': TimetableSource.none,
+        'N25': TimetableSource.synthetic, // AMAT line 125 in the open data
+        'XYZ': TimetableSource.none,
       });
+    });
+
+    test('before a route coverage start the line falls back to the synthetic timetable', () {
+      final late = ScheduleComposer(
+        synthetic: scheduler,
+        gtfs: fixtureDataset(
+          editNetwork: (n) => ((n['routes'] as List<dynamic>)[1] as Map<String, dynamic>)['coverage_start'] = '2026-10-06',
+        ),
+      );
+      expect(late.compose(monday, lines: ['15']).sources['15'], TimetableSource.synthetic);
+      expect(late.compose(CivilDate(2026, 10, 6), lines: ['15']).sources['15'], TimetableSource.gtfs);
+    });
+
+    test('GTFS places win over synthetic ones with the same id', () {
+      // Rename the fixture station `alfa` to the id of a JS metro station.
+      final shared = ScheduleComposer(
+        synthetic: scheduler,
+        gtfs: fixtureDataset(
+          editNetwork: (n) => ((n['stations'] as List<dynamic>)[0] as Map<String, dynamic>)['id'] = 'duomo',
+        ),
+      );
+      expect(metroNetwork.stations['duomo']!.lat, isNot(45.4601));
+      expect(shared.places()['duomo']!.lat, 45.4601);
+      expect(shared.places()['duomo']!.name, 'Alfa');
     });
 
     group('night trips dated the next day', () {
@@ -95,11 +120,12 @@ void main() {
       });
 
       test('not added to a day that is not GTFS for the line', () {
-        // 10-04 is before the window: N25 has no data that day, even though
-        // the 01:30 trip of 10-05 would belong to it.
+        // 10-04 is before the window: N25 runs on the synthetic timetable (AMAT line 125),
+        // which has its own trips after midnight; the 01:30 GTFS trip of 10-05 is not added.
         final day = night.compose(CivilDate(2026, 10, 4), lines: ['N25']);
-        expect(day.sources['N25'], TimetableSource.none);
-        expect(day.trips, isEmpty);
+        expect(day.sources['N25'], TimetableSource.synthetic);
+        expect(day.trips.every((t) => t.lineId == 'N25'), isTrue);
+        expect(day.trips.where((t) => t.id.contains('-g') || t.id.endsWith('+1')), isEmpty);
       });
 
       test('not taken from a next day outside the coverage', () {
@@ -107,6 +133,42 @@ void main() {
         expect(day.sources['N25'], TimetableSource.gtfs);
         expect(day.trips, isEmpty);
       });
+    });
+  });
+
+  group('night lines: AMAT numbers in the open data, public names in GTFS', () {
+    test('canonicalLineId', () {
+      expect(canonicalLineId('125'), 'N25');
+      expect(canonicalLineId('154'), 'NM4');
+      expect(canonicalLineId('N25'), 'N25');
+      expect(canonicalLineId('M1'), 'M1');
+      expect(canonicalLineId('90'), '90');
+    });
+
+    test('every alias is a synthetic line; the public names are not', () {
+      for (final MapEntry(key: amat, value: public) in syntheticLineAliases.entries) {
+        expect(surfaceNetwork.lines.containsKey(amat), isTrue, reason: amat);
+        expect(surfaceNetwork.lines.containsKey(public), isFalse, reason: public);
+      }
+    });
+
+    test('without GTFS: public ids only, synthetic trips renamed', () {
+      final composer = ScheduleComposer(synthetic: scheduler);
+      expect(composer.lineIds, containsAll(syntheticLineAliases.values));
+      expect(composer.lineIds.intersection(syntheticLineAliases.keys.toSet()), isEmpty);
+      final day = composer.compose(monday, lines: ['125']);
+      expect(day.sources, {'N25': TimetableSource.synthetic});
+      final amat = scheduler.generateSurfaceSchedule('125', DayType.weekday);
+      expect(amat, isNotEmpty);
+      expect(day.trips.map((t) => t.id).toSet(), amat.map((t) => t.id).toSet());
+      expect(day.trips.every((t) => t.lineId == 'N25'), isTrue);
+    });
+
+    test('with GTFS: the AMAT number selects the GTFS route of the public name', () {
+      final composer = ScheduleComposer(synthetic: scheduler, gtfs: fixtureDataset());
+      final day = composer.compose(monday, lines: ['125']);
+      expect(day.sources, {'N25': TimetableSource.gtfs});
+      expect(day.trips.map((t) => t.id), ['N25-g6']);
     });
   });
 }

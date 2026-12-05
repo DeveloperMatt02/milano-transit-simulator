@@ -60,6 +60,20 @@ class Trip {
         departures: Int32List.fromList([for (final d in departures) d + seconds]),
       );
 
+  /// The same trip exposed under a canonical [newLineId] (e.g. AMAT `125` -> `N25`).
+  Trip withLineId(String newLineId) => newLineId == lineId
+      ? this
+      : Trip(
+          id: id,
+          lineId: newLineId,
+          mode: mode,
+          from: from,
+          to: to,
+          stopIds: stopIds,
+          arrivals: arrivals,
+          departures: departures,
+        );
+
   @override
   String toString() => 'Trip($id, $lineId, $from → $to, $startTime–$endTime)';
 }
