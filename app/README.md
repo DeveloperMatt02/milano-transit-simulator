@@ -11,7 +11,20 @@ The multiplatform app (web, Android, iOS) of roadmap phase F4. All timetable and
 
 ## Data
 
+- **GTFS timetable:** downloaded at start-up from the datasets published with the site, `GTFS_BASE_URL`, which defaults to GitHub Pages. On Android and iOS the last dataset that loaded is kept and used without network.
 - **Synthetic timetable** (fallback, ADR 0006): `assets/data/*.json`, copied from the Lite app's `js/data/*.js` by `tool/sync_synthetic_data.dart`. Do not edit them by hand; CI fails when they are out of date.
+
+## Code
+
+| Folder | |
+| --- | --- |
+| `lib/src/data` | asset files, GTFS download and saved copy |
+| `lib/src/sim` | `buildServiceDay`: timetable, engine and metro geometry of a date (isolate on mobile) |
+| `lib/src/state` | Riverpod providers |
+| `lib/src/map` | `TransitMapController` and its maplibre_gl adapter, GeoJSON, `VehicleFeed` (culling, cadence) |
+| `lib/src/ui` | map screen (frame loop) and status panel |
+
+Design notes: [ARCHITECTURE §12](../docs/ARCHITECTURE.md#12-flutter-app-f4-in-progress).
 
 ## Commands
 

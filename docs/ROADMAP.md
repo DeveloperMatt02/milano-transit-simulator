@@ -32,6 +32,7 @@ Every phase ends with: tests green, an independent code review, docs updated, an
 | 2026-10-11 | Map library `maplibre_gl` 0.27; both candidates passed 300 vehicles at 60 fps, `maplibre` 0.3.6 fails in R8 release builds; viewport culling required for the whole network; Flutter pinned to 3.47.7 ([ADR 0005](adr/0005-map-library-maplibre-gl.md)) |
 | 2026-12-05 | Impeccable 4.10.0 installed for Claude Code (pinned, [DEV_SETUP](DEV_SETUP.md#impeccable-ui-design-and-audits-from-f4)); `/impeccable init` wrote [PRODUCT.md](../PRODUCT.md): curious people first, commuters second; design adapts to iOS and Android; which Lite styles carry over is decided during F4 |
 | 2026-12-05 | F3 approved after the [independent review](reviews/F3-dart-core-review.md). Fallback rule per line and day decided: estimate what the feed does not cover, hide lines missing from a valid feed, coverage from the first date of the feed, partial nights accepted, notice wording with the 2024-25 vintage ([ADR 0006](adr/0006-fallback-rule-per-line-and-day.md)) |
+| 2026-12-05 | Flutter app in [`app/`](../app/README.md), id `io.github.developermatt02.milanotransit`. On Android and iOS the GTFS datasets are downloaded from the site and saved, then used without network; with no saved copy every line shows estimated times. Packages at least two weeks old: Riverpod 3.5.0, and maplibre_gl 0.27.1 as in ADR 0005, although 0.28 is out. go_router, gen-l10n, `ThemeExtension` and the bundled fonts (ADR 0001) arrive with the F4 steps that need them ([ARCHITECTURE §12](ARCHITECTURE.md#12-flutter-app-f4-in-progress)) |
 | 2026-10-12 | Dart core in `packages/transit_core`: JS parity on recorded output, GTFS/synthetic composition per line and day, indexed engine, Milan time without a tz database; F2 spike archived in `docs/benchmarks/` |
 | 2026-10-10 | Development on Fedora Linux without a Mac: iOS built in CI only. F2 compiled by GitHub Actions and tested on the author's OnePlus Nord 4; Flutter installed locally before F3 ([DEV_SETUP](DEV_SETUP.md)) |
 
@@ -40,6 +41,8 @@ Every phase ends with: tests green, an independent code review, docs updated, an
 | Raised | Point | When to revisit |
 | --- | --- | --- |
 | 2026-10-10 | Scheduled GTFS refresh stops after 60 days without repository activity (GitHub rule for public repos): decide on a keep-alive or a reminder | Before F5 |
+| 2026-12-05 | On the web, maplibre_gl loads maplibre-gl-js 6.4.1 from unpkg without SRI, while the Lite app has pinned its CDN resources with SRI since F1. Host it with the site or pin it with SRI | Before F5 |
+| 2026-12-05 | Without WebGL the Flutter map shows nothing, while the Lite app falls back to raster tiles. Show at least a message | F4, robustness and accessibility step |
 | 2026-12-05 | 4 October as a national holiday from 2026 ([F3 review L5](reviews/F3-dart-core-review.md)): verify the law and ATM's timetable that day, then add it to the calendar (Dart and JS together, parity) | Before 2027-10-04 (2026-10-04 was a Sunday) |
 
 ## Known constraints

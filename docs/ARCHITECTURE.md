@@ -19,6 +19,7 @@
 9. [Testing and CI/CD](#9-testing-and-cicd)
 10. [Design decisions](#10-design-decisions)
 11. [Dart core for the Flutter app](#11-dart-core-for-the-flutter-app)
+12. [Flutter app (F4, in progress)](#12-flutter-app-f4-in-progress)
 
 ---
 
@@ -214,3 +215,30 @@ graph LR
 * **TransitEngine** returns the same vehicles and boards as the JS engine (parity tests on recorded JS output) but visits only the trips of one 5-minute bucket per frame and only the trips serving a place per board.
 * **Milan time** is computed with the EU summer-time rule, so the app needs no time-zone database on any platform.
 
+## 12. Flutter app (F4, in progress)
+
+[`app/`](../app/README.md) is the Flutter app for web, Android and iOS. It loads the data, runs the clock and draws what `transit_core` computes.
+
+```mermaid
+graph LR
+    A[(assets/data/*.json<br/>copied from js/data)] --> B(buildServiceDay<br/>isolate on mobile)
+    P[(GitHub Pages<br/>data/gtfs/*.json)] --> R(GtfsRepository<br/>download + saved copy)
+    R --> B
+    B --> D(ServiceDay<br/>schedule, engine, metro geometry)
+    K(SimulationClock) --> L(frame loop<br/>Ticker)
+    D --> L
+    L --> F(VehicleFeed<br/>culling, one update in flight)
+    F --> M(TransitMapController<br/>maplibre_gl)
+    L --> S(status panel, ~4 Hz)
+```
+
+* **Data.** The synthetic timetable ships with the app: `tool/sync_synthetic_data.dart` copies `js/data/*.js` as JSON assets, and CI fails when the copies are stale. The GTFS datasets are downloaded from the site at start-up. On Android and iOS the last dataset that parsed is saved in the support directory and used when the network fails; on the web the browser's HTTP cache applies. `meta.json` is read before and after the other three files, so one load never mixes two builds. Without any dataset every line uses the estimated timetable, with the app-wide notice of ADR 0006.
+* **Service day.** `buildServiceDay` parses the files, composes the day line by line (ADR 0006), builds the engine indexes and the metro geometry, using the coordinates the engine uses so vehicles stay on the drawn lines. On Android and iOS it runs in a background isolate, which addresses F3 review L3; the result returns without a copy. The web has no isolates, so there it runs on the main thread. It runs at start-up and when the service date changes.
+* **State (Riverpod 3).** Providers hold the files, the GTFS load, the clock, the service date (a `CivilDate`, so time travel can change the date: F3 review L7) and one service day per date. Vehicle positions are not provider state: a `Ticker` advances the clock every frame and pushes the positions straight to the map. The widgets that show the time rebuild about four times a second, like the Lite app's 250 ms UI refresh.
+* **Map.** The app sees the map through `TransitMapController` (`showNetwork`, `setVehicles`). The maplibre_gl 0.27 adapter is the only file that imports the library, and widget tests use a fake. `VehicleFeed` applies ADR 0005 in plain Dart:
+  - viewport culling with a 20 % margin;
+  - at most 500 points, thinned evenly;
+  - one update in flight;
+  - every frame while updates fit the frame budget, 10 Hz otherwise.
+* **Diagnostics.** Tapping the status panel shows the build time of the day and the map update figures, for measuring on a phone.
+* **So far:** metro lines, stations and vehicles; clock and notices in English. Themes, IT/EN, sheets, boards, tracking, time travel, search, settings and accessibility follow in this order.

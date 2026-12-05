@@ -68,6 +68,22 @@ The official guide targets [Linux → Android](https://docs.flutter.dev/get-star
 
 Hardware: the Flutter docs list 8 GB of RAM as the minimum (16 GB recommended) and ~11 GB of disk.
 
+### The app (`app/`)
+
+From `app/` ([README](../app/README.md)):
+
+```bash
+flutter pub get
+flutter test                                   # unit, widget and golden tests
+flutter run -d chrome                          # web, debug
+flutter build web --release && python3 -m http.server 8099 --directory build/web   # web, release
+```
+
+- **Android without a local SDK:** every push that touches the app runs the *Flutter app* workflow, which builds an arm64 release APK, signed with the debug key until F5. Download the `apk-arm64` artifact from the run on GitHub, then install it with `adb install -r milano-transit-<sha>.apk` or by opening the file on the phone.
+- **Data:** the app downloads the GTFS datasets from the published site. To test against a local build, pass its address: `--dart-define=GTFS_BASE_URL=http://localhost:8000/data/gtfs/`, after `scripts/build_gtfs.py` and `npm start` from the repository root.
+- **The map needs WebGL.** The browser pane of the Claude desktop app has none, so the map stays empty there while the status panel works. Use Chrome, or headless Chrome with software rendering: `--headless=new --use-angle=swiftshader --enable-unsafe-swiftshader`.
+- **Goldens:** regenerate them with Flutter 3.47.7 only (`flutter test --update-goldens`).
+
 ### Impeccable (UI design and audits, from F4)
 
 [Impeccable](https://impeccable.style/docs/) adds design skills, agents and a UI anti-pattern detector to Claude Code. It is installed per machine, pinned to a release at least two weeks old:
