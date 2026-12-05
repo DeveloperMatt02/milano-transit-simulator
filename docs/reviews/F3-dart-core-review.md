@@ -2,7 +2,7 @@
 
 **Scope:** branch `f3-dart-core` against `main` (`origin/main...HEAD`): commit `6a02763` (the Dart core, parity tooling, real-feed smoke test, F2 spike archived) and the review fixes that follow it.
 **Date:** 2026-12-05
-**Method:** full read of `packages/transit_core` (library, tests, benchmark, tools), the `core.yml` workflow, the `build_gtfs.py` changes and the docs touched by F3; every suite run locally (Flutter 3.47.7 / Dart 3.13.5, Node 22, Python 3.15) and in CI; the real feed checked locally (release 423, window from 2026-10-09) and in CI (current release, window from 2026-12-04); new tests checked by mutation (each one fails when the fix it covers is removed, on the VM or compiled to JavaScript as relevant).
+**Method:** full read of `packages/transit_core` (library, tests, benchmark, tools), the `core.yml` workflow, the `build_gtfs.py` changes and the docs touched by F3; every suite run locally (Flutter 3.47.7 / Dart 3.13.5, Node 22, Python 3.15) and in CI; the real feed checked locally (release 423, window from 2026-10-09) and in CI (current release, window from 2026-12-04); the new board, mask and polyline tests checked by mutation (they fail when the fix they cover is removed, on the VM or compiled to JavaScript); the clock, line-id, `coverage_start` and headway tests were not mutation-checked.
 
 **Independence.** An earlier session started fixing review findings and stopped before testing or committing them. This review covers those fixes and the rest of F3 from scratch; the same session that wrote this document completed and tested those fixes. The commits are small and listed per finding below, so they can be read on their own.
 
@@ -25,7 +25,7 @@
 
 ## 2. Against the roadmap
 
-F3 asks for the time model, calendar, synthetic scheduler, GTFS model, simulation with time-bucket and stop indexes, parity tests against the JS engine on shared fixtures and an engine time budget asserted in CI. All of these are in place. The parity approach holds: the JS engine writes golden data (trip hashes, positions, boards, Easter, day types, DST conversions), and the Dart side reproduces JS details that matter for identical output (`jsKeyOrder`, stable sorts, `jsRound`, floating-point grouping). Milan time without a tz database is correct around both DST changes and at year boundaries.
+F3 asks for the time model, calendar, synthetic scheduler, GTFS model, simulation with time-bucket and stop indexes, parity tests against the JS engine on shared fixtures and an engine time budget asserted in CI. All of these are in place. The parity approach holds: the JS engine writes golden data (trip hashes, positions, boards, Easter, day types, DST conversions), and the Dart side reproduces JS details that matter for identical output (`jsKeyOrder`, stable sorts, `jsRound`, floating-point grouping). Milan time without a tz database is correct around both DST changes (checked against the JS app in the golden data).
 
 The time budget was the gap: it was asserted, but the branch head did not meet it.
 
@@ -51,7 +51,7 @@ In real-time mode `tick()` reported a new day only when the time dropped by more
 
 ### M2 · Night lines under two ids — fixed (`8ec6cc8`)
 
-The open-data CSVs behind `js/data/surface-network.js` number night lines with AMAT's internal ids (`115`, `124`–`127`, `151`–`154`), the GTFS feed with the public names (`N15`, `N24`–`N27`, `NM1`–`NM4`). The composer listed both, and after its GTFS coverage `N25` had no data instead of the synthetic estimate. `canonicalLineId` maps them, checked against the termini in the feed's `routes.txt`, and synthetic trips carry the public id. In the same commit, `composer.places()` adds GTFS places first, so a stop in both sources gets the coordinates of the current feed.
+The open-data CSVs behind `js/data/surface-network.js` number night lines with AMAT's internal ids (`115`, `124`–`127`, `151`–`154`), the GTFS feed with the public names (`N15`, `N24`–`N27`, `NM1`–`NM4`). The composer listed both, and after its GTFS coverage `N25` had no data instead of the synthetic estimate. `canonicalLineId` maps them, checked against the termini in the feed's `routes.txt`, and synthetic trips carry the public id. In the same commit, `composer.places()` adds GTFS places first, so a stop in both sources gets the coordinates of the current feed. Residual risk: the map is fixed, and checked for collisions on release 423 only; if a future feed gives a day line one of the AMAT numbers (124–127, 151–154), `compose(lines: [...])` would redirect it to the night line. The real-feed test could assert that no route name is an alias key.
 
 ### M3 · No service at all before a fresh feed starts — fixed (`95d90d0`), rule still open
 
@@ -82,6 +82,8 @@ Italy restored 4 October (St Francis) as a national holiday from 2026, as far as
 ### L6 · Lines that no longer exist shown as estimated — open
 
 Lines 94 and 162 are in the synthetic data (winter 2024–25) but not in the feed (checked on release 423). With a valid feed loaded, the current rule still shows them with estimated times. This belongs to the fallback-rule decision.
+
+The datasets cannot tell these lines apart from lines past their coverage yet: `network.routes` only lists routes with trips in the window (release 423: 67 routes on 2026-10-10, when the trams had already ended, against 166 in a full-network window). Hiding "routes missing from the dataset" would therefore hide every tram on such a day. A hide rule needs `build_gtfs.py` to list every route of the feed with its coverage bounds, including routes with no trips in the window.
 
 ### L7 · Manual time has no date — F4
 
