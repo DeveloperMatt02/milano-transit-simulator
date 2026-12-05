@@ -8,8 +8,8 @@ The timetable and simulation engine of Milano Transit Simulator, in pure Dart (n
 | `calendar.dart` | `CivilDate`, Easter and Milan holidays, day types, **Milan wall clock (CET/CEST) without a time-zone database** | `js/utils.js` |
 | `geo.dart` | Haversine distance, bearing, `jsRound`, `Place` and `PlaceRegistry` | `js/utils.js` |
 | `synthetic.dart` | Readers of `js/data/*.js` and the synthetic scheduler (service levels → trips) | `js/scheduler.js` |
-| `gtfs.dart` | Reader of the GTFS datasets (format v1, built by `scripts/build_gtfs.py`), coverage rule, trips of a service day, polylines | — |
-| `schedule.dart` | `ScheduleComposer`: for each line and day, GTFS when it covers the date, otherwise synthetic (ADR 0004) | — |
+| `gtfs.dart` | Reader of the GTFS datasets (format v1, built by `scripts/build_gtfs.py`), coverage rule (`coverage_start` ≤ date ≤ `coverage_end`), trips of a service day, polylines | — |
+| `schedule.dart` | `ScheduleComposer`: for each line and day, GTFS when it covers the date, otherwise synthetic (ADR 0004); night lines always under their public name (`125` in the open data → `N25`) | — |
 | `engine.dart` | `TransitEngine`: vehicle positions and departure boards, with time-bucket and per-place indexes | `js/simulation-engine.js` |
 | `clock.dart` | `SimulationClock`: real-time or manual, speed, pause, wrap at 27:00 | `js/simulation-engine.js` |
 
@@ -33,7 +33,7 @@ final board = engine.departures('duomo', clock.simTime);
 
 ## Performance
 
-The JS engine scans every trip of the day on each frame (F0 review, finding H1). Here a frame only visits the trips of one time bucket, a departure board only the trips that serve the place, and the position inside a trip is a binary search. `benchmark/engine_benchmark.dart` measures it; with `--check` (CI) it fails above the budgets for ≈59,000 trips.
+The JS engine scans every trip of the day on each frame (F0 review, finding H1). Here a frame only visits the trips of one time bucket; a departure board keeps the visits of each place sorted by departure time, finds the first one still to come by binary search and stops after the horizon; the position inside a trip is a binary search. Building the indexes costs more than before (≈0.65 s for 59,000 trips on a desktop, ≈0.15 s for a whole-network day): it runs once per service day. `benchmark/engine_benchmark.dart` measures it; with `--check` (CI) it fails above the budgets for ≈59,000 trips.
 
 ## Commands
 
@@ -45,6 +45,7 @@ dart analyze
 dart test
 dart run benchmark/engine_benchmark.dart [--check] [--gtfs ../../data/gtfs]
 GTFS_DIR=../../data/gtfs dart test test/real_gtfs_test.dart
+dart test -p node test/js_numbers_test.dart          # same code compiled to JavaScript (web int semantics)
 ```
 
 From the repository root, after changing `js/` or the GTFS pipeline:
