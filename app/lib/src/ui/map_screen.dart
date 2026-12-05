@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transit_core/transit_core.dart';
 
+import '../map/camera_math.dart';
 import '../map/geojson.dart';
 import '../map/transit_map.dart';
 import '../map/vehicle_feed.dart';
@@ -31,6 +32,18 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   Duration _lastUiUpdate = Duration.zero;
   final Stopwatch _positionsWatch = Stopwatch();
   double _positionsMs = 0;
+  List<VehicleState> _running = const [];
+
+  /// Map view size (from the last build): the camera keeps a tracked vehicle out of the panels.
+  Size _mapSize = Size.zero;
+  String? _trackedFocused;
+
+  /// Edges of the map covered by panels: the status panel at the top left; the details on the
+  /// right (wide) or in the lower half (phone). Computed when needed, not at build time: the
+  /// first camera move comes in the frame after the selection, before the next build.
+  EdgeInsets _covered({required bool details}) => _mapSize.width >= sidePanelMinWidth
+      ? EdgeInsets.only(right: details ? 380 + 24 : 0)
+      : EdgeInsets.only(top: 150, bottom: details ? _mapSize.height * 0.45 : 0);
 
   @override
   void initState() {
@@ -53,11 +66,51 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   void _onBounds(GeoBounds bounds) => _feed?.bounds = bounds;
 
   void _onTap(MapHit hit) {
-    if (hit is! StationHit) return;
+    if (hit is! FeatureHit) return;
     final day = ref.read(serviceDayProvider(ref.read(serviceDateProvider))).value;
-    final places = {for (final s in day?.metroStations ?? const <MetroStationShape>[]) s.place.id: s.place};
-    final id = nearestPlaceId(hit.placeIds, (id) => places[id], hit.lat, hit.lon);
-    if (id != null) ref.read(selectionProvider.notifier).select(StationSelection(id));
+    if (day == null) return;
+    final places = {for (final s in day.metroStations) s.place.id: s.place};
+    final vehicles = {for (final v in _running) v.tripId: v};
+    final candidates = <TapCandidate>[
+      for (final id in hit.tripIds)
+        if (vehicles[id] case final v?) (id: id, vehicle: true, lat: v.lat, lon: v.lon),
+      for (final id in hit.placeIds)
+        if (places[id] case final place?) (id: id, vehicle: false, lat: place.lat, lon: place.lon),
+    ];
+    final best = nearestCandidate(candidates, hit.lat, hit.lon);
+    if (best == null) return;
+    ref.read(selectionProvider.notifier).select(best.vehicle ? VehicleSelection(best.id) : StationSelection(best.id));
+  }
+
+  /// Follows the tracked vehicle as the Lite app does: zoom 14 on it when it is selected, then
+  /// back on it whenever it leaves the area the panels leave free. Closes the details when its
+  /// trip has ended.
+  void _follow(TransitMapController map, String? tracked) {
+    if (tracked == null) {
+      _trackedFocused = null;
+      return;
+    }
+    VehicleState? vehicle;
+    for (final v in _running) {
+      if (v.tripId == tracked) vehicle = v;
+    }
+    if (vehicle == null) {
+      ref.read(selectionProvider.notifier).select(null);
+      return;
+    }
+    final covered = _covered(details: true);
+    final offset = uncoveredCentreOffset(covered);
+    if (_trackedFocused != tracked) {
+      _trackedFocused = tracked;
+      unawaited(map.focus(vehicle.lat, vehicle.lon, zoom: 14, offset: offset));
+      return;
+    }
+    final bounds = _feed?.bounds;
+    if (bounds != null &&
+        _mapSize != Size.zero &&
+        !uncovered(bounds, _mapSize, covered).contains(vehicle.lat, vehicle.lon)) {
+      unawaited(map.focus(vehicle.lat, vehicle.lon, offset: offset));
+    }
   }
 
   /// Every frame: advance the clock, follow the service date, push the positions.
@@ -67,7 +120,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       final date = ref.read(serviceDateProvider);
       ref.read(serviceDateProvider.notifier).set(clock.isRealTime ? clock.milanNow.serviceDate : date.addDays(1));
     }
-    if (elapsed - _lastUiUpdate >= const Duration(milliseconds: 250)) {
+    final uiTick = elapsed - _lastUiUpdate >= const Duration(milliseconds: 250);
+    if (uiTick) {
       _lastUiUpdate = elapsed;
       ref.read(simTimeProvider.notifier).set(clock.simTime);
       final feed = _feed;
@@ -99,9 +153,12 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _positionsWatch
       ..reset()
       ..start();
-    final running = day.engine.activeVehicles(clock.simTime);
+    final running = _running = day.engine.activeVehicles(clock.simTime);
     _positionsMs = _positionsMs * 0.9 + _positionsWatch.elapsedMicroseconds / 1000 * 0.1;
-    feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), _palette);
+    final selection = ref.read(selectionProvider);
+    final tracked = selection is VehicleSelection ? selection.tripId : null;
+    feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), _palette, tracked: tracked);
+    if (uiTick) _follow(map, tracked);
   }
 
   @override
@@ -113,6 +170,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     }
     final buildMap = ref.watch(transitMapBuilderProvider);
     final selected = ref.watch(selectionProvider) != null;
+    _mapSize = MediaQuery.sizeOf(context);
     return PopScope(
       // Back (Android gesture or button) closes the details before leaving the app.
       canPop: !selected,

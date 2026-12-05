@@ -8,11 +8,18 @@ class FakeMap implements TransitMapController {
   final networks = <Json>[];
   final vehicles = <Json>[];
 
+  /// Camera moves asked by the app: (lat, lon, zoom, offset).
+  final focuses = <(double, double, double?, Offset)>[];
+
   @override
   Future<void> showNetwork({required Json lines, required Json stations}) async => networks.add(lines);
 
   @override
   Future<void> setVehicles(Json collection) async => vehicles.add(collection);
+
+  @override
+  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero}) async =>
+      focuses.add((lat, lon, zoom, offset));
 
   /// Taps the map: what the platform map would report for a tap on [hit].
   void Function(MapHit hit)? tap;

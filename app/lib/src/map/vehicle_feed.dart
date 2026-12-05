@@ -75,8 +75,9 @@ class VehicleFeed {
   /// Average update time (ms, exponential moving average): what the cadence adapts to.
   double get averageUpdateMs => _avgMs;
 
-  /// Called every frame with the vehicles to show.
-  void frame(Iterable<VehicleState> vehicles, TransitPalette palette) {
+  /// Called every frame with the vehicles to show. The [tracked] vehicle is always pushed, even
+  /// outside the visible area or beyond [maxPoints].
+  void frame(Iterable<VehicleState> vehicles, TransitPalette palette, {String? tracked}) {
     if (_inFlight) {
       skippedBusy++;
       return;
@@ -88,17 +89,23 @@ class VehicleFeed {
     final all = vehicles.toList();
     final area = all.length <= maxPoints ? null : bounds?.expanded(margin);
     final visible = area == null ? all : [...all.where((v) => area.contains(v.lat, v.lon))];
-    final shown = thin(visible, maxPoints);
+    var shown = thin(visible, maxPoints);
+    if (tracked != null && !shown.any((v) => v.tripId == tracked)) {
+      final match = all.where((v) => v.tripId == tracked);
+      if (match.isNotEmpty) shown = [...shown, match.first];
+    }
     lastCount = shown.length;
     _inFlight = true;
     _lastPush = now;
     pushed++;
     final started = _watch.elapsed;
     unawaited(
-      _push(vehiclesGeoJson(shown, palette)).then<void>((_) {}, onError: (Object _) => failed++).whenComplete(() {
-        _inFlight = false;
-        _record((_watch.elapsed - started).inMicroseconds / 1000);
-      }),
+      _push(vehiclesGeoJson(shown, palette, tracked: tracked))
+          .then<void>((_) {}, onError: (Object _) => failed++)
+          .whenComplete(() {
+            _inFlight = false;
+            _record((_watch.elapsed - started).inMicroseconds / 1000);
+          }),
     );
   }
 

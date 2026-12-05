@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../theme/noorda.dart';
+import 'camera_math.dart';
 import 'geojson.dart';
 import 'transit_map.dart';
 import 'vehicle_feed.dart';
@@ -120,17 +121,38 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
       'vehicles',
       CircleLayerProperties(
         circleColor: ['get', 'c'],
+        // The tracked vehicle (`s`) is drawn larger, with a ring in the text colour.
         circleRadius: [
           Expressions.interpolate,
           ['linear'],
           [Expressions.zoom],
           10,
-          3.5,
+          [
+            'case',
+            ['get', 's'],
+            7,
+            3.5,
+          ],
           15,
-          7,
+          [
+            'case',
+            ['get', 's'],
+            11,
+            7,
+          ],
         ],
-        circleStrokeColor: cssHex(p.vehicleRing),
-        circleStrokeWidth: 1.5,
+        circleStrokeColor: [
+          'case',
+          ['get', 's'],
+          cssHex(p.fg),
+          cssHex(p.vehicleRing),
+        ],
+        circleStrokeWidth: [
+          'case',
+          ['get', 's'],
+          3,
+          1.5,
+        ],
       ),
       enableInteraction: false,
     );
@@ -151,18 +173,28 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     final rect = Rect.fromCenter(center: Offset(point.x, point.y), width: side, height: side);
     final List<dynamic> features;
     try {
-      features = await map.queryRenderedFeaturesInRect(rect, const ['metro-stations'], null);
+      features = await map.queryRenderedFeaturesInRect(rect, const ['vehicles', 'metro-stations'], null);
     } on Object {
       widget.onTap(const NothingHit());
       return;
     }
-    final ids = <String>[];
+    // Vehicles carry their trip in `t`, stations their place in `id` (geojson.dart).
+    final places = <String>[];
+    final trips = <String>[];
     for (final feature in features) {
       final properties = feature is Map ? feature['properties'] : null;
-      final id = properties is Map ? properties['id'] : null;
-      if (id is String) ids.add(id);
+      if (properties is! Map) continue;
+      if (properties['t'] case final String trip) {
+        trips.add(trip);
+      } else if (properties['id'] case final String place) {
+        places.add(place);
+      }
     }
-    widget.onTap(ids.isEmpty ? const NothingHit() : StationHit(ids, lat: at.latitude, lon: at.longitude));
+    widget.onTap(
+      places.isEmpty && trips.isEmpty
+          ? const NothingHit()
+          : FeatureHit(placeIds: places, tripIds: trips, lat: at.latitude, lon: at.longitude),
+    );
   }
 
   Future<void> _onCameraIdle() async {
@@ -191,6 +223,18 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     if (map == null || !_layersAdded) return;
     await map.setGeoJsonSource('metro-lines', lines);
     await map.setGeoJsonSource('metro-stations', stations);
+  }
+
+  @override
+  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero}) async {
+    final map = _map;
+    if (map == null) return;
+    final z = zoom ?? map.cameraPosition?.zoom ?? _camera.zoom;
+    final (centreLat, centreLon) = centreShowingAt(lat, lon, z, offset);
+    await map.animateCamera(
+      CameraUpdate.newLatLngZoom(LatLng(centreLat, centreLon), z),
+      duration: const Duration(milliseconds: 600),
+    );
   }
 
   @override

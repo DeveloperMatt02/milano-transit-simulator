@@ -79,6 +79,16 @@ void main() {
     expect((pushed.single['features'] as List<Json>).length, 4);
   });
 
+  test('the tracked vehicle is always pushed, marked, even outside the area and beyond maxPoints', () {
+    final pushed = <Json>[];
+    final feed = VehicleFeed((c) async => pushed.add(c), maxPoints: 2)..bounds = _milan;
+    final far = _at(45.9, 9.9, trip: _tram);
+    feed.frame([_at(45.45, 9.2), _at(45.46, 9.2), _at(45.47, 9.2), far], _palette, tracked: 'T2');
+    final features = [for (final f in pushed.single['features'] as List<Json>) f['properties'] as Json];
+    expect(features.where((f) => f['t'] == 'T2').single['s'], isTrue);
+    expect(features.where((f) => f['t'] == 'T1').every((f) => f['s'] == false), isTrue);
+  });
+
   test('an update the map rejects is counted and does not block the next ones', () async {
     var calls = 0;
     final feed = VehicleFeed((_) async {
@@ -100,7 +110,7 @@ void main() {
   test('vehicle features carry the theme colour (metro by line, surface by mode), line and trip', () {
     final json = vehiclesGeoJson([_at(45.45, 9.2), _at(45.46, 9.2, trip: _tram)], _palette);
     final [metro, tram] = [for (final f in json['features'] as List<Json>) f['properties'] as Json];
-    expect(metro, {'c': '#E2231A', 'l': 'M1', 't': 'T1'});
+    expect(metro, {'c': '#E2231A', 'l': 'M1', 't': 'T1', 's': false});
     expect(tram['c'], '#E07800');
     final dark = vehiclesGeoJson([_at(45.45, 9.2)], noordaDark)['features'] as List<Json>;
     expect((dark.single['properties'] as Json)['c'], '#E0261C');

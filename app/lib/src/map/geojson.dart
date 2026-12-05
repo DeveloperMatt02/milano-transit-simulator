@@ -47,8 +47,8 @@ Json metroStationsGeoJson(ServiceDay day, TransitPalette palette) => featureColl
     },
 ]);
 
-/// Vehicles: colour in `c`, line in `l`, trip in `t`.
-Json vehiclesGeoJson(Iterable<VehicleState> vehicles, TransitPalette palette) => featureCollection([
+/// Vehicles: colour in `c`, line in `l`, trip in `t`, `s` true for the tracked one.
+Json vehiclesGeoJson(Iterable<VehicleState> vehicles, TransitPalette palette, {String? tracked}) => featureCollection([
   for (final v in vehicles)
     {
       'type': 'Feature',
@@ -56,6 +56,11 @@ Json vehiclesGeoJson(Iterable<VehicleState> vehicles, TransitPalette palette) =>
         'type': 'Point',
         'coordinates': [v.lon, v.lat],
       },
-      'properties': {'c': cssHex(palette.lineColor(v.lineId, v.trip.mode)), 'l': v.lineId, 't': v.tripId},
+      'properties': {
+        'c': cssHex(palette.lineColor(v.lineId, v.trip.mode)),
+        'l': v.lineId,
+        't': v.tripId,
+        's': v.tripId == tracked,
+      },
     },
 ]);

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/l10n/app_localizations.dart';
 import 'package:milano_transit/src/ui/departure_board.dart';
+import 'package:milano_transit/src/ui/detail_sheet.dart';
 import 'package:transit_core/transit_core.dart';
 
 final _trip = Trip(
@@ -41,5 +42,11 @@ void main() {
   test('under a minute: arriving; at the stop: at platform (no "~" on words)', () {
     expect(departureTexts(en, _departure(59), estimated: true).status, 'Arriving');
     expect(departureTexts(it, _departure(0, atPlatform: true), estimated: true).status, 'In banchina');
+  });
+
+  test('vehicle panel: minutes to the next stop, "~" only on numbers', () {
+    expect(minutesLabel(en, 30, estimated: true), '< 1 min');
+    expect(minutesLabel(en, 150, estimated: true), '~3 min');
+    expect(minutesLabel(it, 150), '3 min');
   });
 }

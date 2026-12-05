@@ -1,5 +1,5 @@
-// The map screen on a phone (412 × 892 dp, like the OnePlus Nord 4) with a station's board
-// open, over the fake map. Regenerate with Flutter 3.47.7 only (--update-goldens).
+// The map screen on a phone (412 × 892 dp, like the OnePlus Nord 4) with a station's board,
+// then a tracked vehicle, open over the fake map. Regenerate with Flutter 3.47.7 only (--update-goldens).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,13 +46,24 @@ void main() {
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 300));
       }
-      map.tap!(const StationHit(['duomo']));
+      map.tap!(const FeatureHit(placeIds: ['duomo']));
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 300));
       }
       await expectLater(
         find.byType(MilanoTransitApp),
         matchesGoldenFile('goldens/station_board_${brightness.name}_${locale.languageCode}.png'),
+      );
+
+      // The first metro vehicle on the map, tracked.
+      final feature = (map.vehicles.last['features'] as List<Map<String, dynamic>>).first;
+      map.tap!(FeatureHit(tripIds: [(feature['properties'] as Map<String, dynamic>)['t'] as String]));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await expectLater(
+        find.byType(MilanoTransitApp),
+        matchesGoldenFile('goldens/vehicle_${brightness.name}_${locale.languageCode}.png'),
       );
     });
   }

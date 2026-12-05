@@ -17,19 +17,25 @@ abstract interface class TransitMapController {
 
   /// Replaces the vehicle positions (the hot path: see [VehicleFeed]).
   Future<void> setVehicles(Json vehicles);
+
+  /// Moves the camera so that ([lat], [lon]) shows at [offset] pixels from the centre of the
+  /// view (the centre of the area the panels leave free), at [zoom] or at the current zoom.
+  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero});
 }
 
-/// What a tap on the map hit: metro stations near the finger, or nothing.
+/// What a tap on the map hit: stations and vehicles near the finger, or nothing.
 sealed class MapHit {
   const MapHit();
 }
 
-/// The stations drawn within the tap target, and where the finger was: the app picks the
-/// closest with the engine's coordinates (the map's feature geometry differs by platform).
-class StationHit extends MapHit {
-  const StationHit(this.placeIds, {this.lat, this.lon});
+/// The stations and vehicles drawn within the tap target, and where the finger was: the app
+/// picks the closest with the engine's coordinates (the map's feature geometry differs by
+/// platform, and vehicles move between the tap and the answer).
+class FeatureHit extends MapHit {
+  const FeatureHit({this.placeIds = const [], this.tripIds = const [], this.lat, this.lon});
 
   final List<String> placeIds;
+  final List<String> tripIds;
   final double? lat;
   final double? lon;
 }
@@ -56,19 +62,23 @@ final transitMapBuilderProvider = Provider<TransitMapBuilder>(
           MapLibreTransitMap(onReady: onReady, onBounds: onBounds, onTap: onTap),
 );
 
-/// The id among [ids] whose place is closest to ([lat], [lon]); the first known one when the
-/// position is missing; null when none is known.
-String? nearestPlaceId(List<String> ids, Place? Function(String id) placeOf, double? lat, double? lon) {
-  String? best;
+/// A candidate of a tap: a station or a vehicle, where the engine puts it now.
+typedef TapCandidate = ({String id, bool vehicle, double lat, double lon});
+
+/// The candidate closest to ([lat], [lon]); vehicles win ties (they are drawn on top). Without a
+/// position, the first vehicle, else the first station.
+TapCandidate? nearestCandidate(List<TapCandidate> candidates, double? lat, double? lon) {
+  if (candidates.isEmpty) return null;
+  if (lat == null || lon == null) {
+    return candidates.firstWhere((c) => c.vehicle, orElse: () => candidates.first);
+  }
+  TapCandidate? best;
   var bestDistance = double.infinity;
-  for (final id in ids) {
-    final place = placeOf(id);
-    if (place == null) continue;
-    if (lat == null || lon == null) return id;
-    final distance = haversine(lat, lon, place.lat, place.lon);
-    if (distance < bestDistance) {
+  for (final c in candidates) {
+    final distance = haversine(lat, lon, c.lat, c.lon);
+    if (distance < bestDistance || (distance == bestDistance && c.vehicle && !(best?.vehicle ?? false))) {
       bestDistance = distance;
-      best = id;
+      best = c;
     }
   }
   return best;

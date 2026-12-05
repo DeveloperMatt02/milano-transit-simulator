@@ -137,7 +137,7 @@ Locale? localeFromQuery(Uri uri) {
   return supportedLanguages.contains(lang) ? Locale(lang!) : null;
 }
 
-/// What the detail sheet shows. Vehicles and lines join with the next F4 steps.
+/// What the detail sheet shows (lines join with a later F4 step).
 sealed class Selection {
   const Selection();
 }
@@ -152,6 +152,19 @@ class StationSelection extends Selection {
 
   @override
   int get hashCode => placeId.hashCode;
+}
+
+/// A vehicle, followed by the camera while its details are open.
+class VehicleSelection extends Selection {
+  const VehicleSelection(this.tripId);
+
+  final String tripId;
+
+  @override
+  bool operator ==(Object other) => other is VehicleSelection && other.tripId == tripId;
+
+  @override
+  int get hashCode => tripId.hashCode;
 }
 
 final selectionProvider = NotifierProvider<SelectionNotifier, Selection?>(SelectionNotifier.new);

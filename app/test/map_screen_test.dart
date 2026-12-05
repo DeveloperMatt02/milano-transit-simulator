@@ -16,14 +16,19 @@ import 'package:transit_core/transit_core.dart';
 import 'support/fakes.dart';
 import 'support/files.dart';
 
-/// The app at a fixed instant, with the given dataset and a fake map.
-Future<FakeMap> _pumpApp(WidgetTester tester, {required DateTime now, GtfsLoad? gtfs}) async {
+/// The app at a fixed instant (or at [clock]'s), with the given dataset and a fake map.
+Future<FakeMap> _pumpApp(
+  WidgetTester tester, {
+  required DateTime now,
+  GtfsLoad? gtfs,
+  DateTime Function()? clock,
+}) async {
   final map = FakeMap();
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        clockProvider.overrideWithValue(SimulationClock(now: () => now, monotonicMs: () => 0)),
+        clockProvider.overrideWithValue(SimulationClock(now: clock ?? () => now, monotonicMs: () => 0)),
         syntheticFilesProvider.overrideWithValue(AsyncData(syntheticFiles())),
         gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
@@ -162,7 +167,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final map = await _pumpApp(tester, now: now ?? DateTime.utc(2026, 12, 9, 7), gtfs: gtfs);
-      map.tap!(const StationHit(['cordusio', 'duomo'], lat: 45.4647, lon: 9.1890));
+      map.tap!(const FeatureHit(placeIds: ['cordusio', 'duomo'], lat: 45.4647, lon: 9.1890));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       return map;
@@ -207,6 +212,57 @@ void main() {
       final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
       await openDuomo(tester, gtfs: GtfsLoad(gtfs, GtfsOrigin.cache), now: DateTime.utc(2026, 10, 6, 8));
       expect(find.text(en.noticeLineEstimated), findsOneWidget);
+    });
+  });
+
+  group('vehicle tracking', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+
+    /// A metro vehicle on the map: its trip and position from the last update.
+    ({String trip, double lat, double lon}) aVehicle(FakeMap map) {
+      final feature = (map.vehicles.last['features'] as List<Json>).first;
+      final [lon, lat] = (feature['geometry'] as Json)['coordinates'] as List<double>;
+      return (trip: (feature['properties'] as Json)['t'] as String, lat: lat, lon: lon);
+    }
+
+    testWidgets('a tap on a vehicle opens its details, marks it and zooms on it', (tester) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+      final v = aVehicle(map);
+      map.tap!(FeatureHit(tripIds: [v.trip], placeIds: const ['duomo'], lat: v.lat, lon: v.lon));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(VehicleDetails), findsOneWidget);
+      expect(find.textContaining(RegExp('^Train to ')), findsOneWidget);
+      expect(find.text(en.panelUpcoming), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^~\d\d:\d\d$')), findsWidgets); // estimated timetable
+      final tracked = [
+        for (final f in map.vehicles.last['features'] as List<Json>)
+          if ((f['properties'] as Json)['s'] == true) (f['properties'] as Json)['t'],
+      ];
+      expect(tracked, [v.trip]);
+      final (lat, lon, zoom, offset) = map.focuses.first;
+      expect(zoom, 14);
+      expect((lat - v.lat).abs() < 0.01 && (lon - v.lon).abs() < 0.01, isTrue);
+      expect(offset.dy, lessThan(0)); // above the bottom sheet
+    });
+
+    testWidgets('the details close when the trip ends', (tester) async {
+      var now = DateTime.utc(2026, 12, 9, 7);
+      final map = await _pumpApp(tester, now: now, clock: () => now);
+      final v = aVehicle(map);
+      map.tap!(FeatureHit(tripIds: [v.trip], lat: v.lat, lon: v.lon));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(VehicleDetails), findsOneWidget);
+      now = now.add(const Duration(hours: 3)); // no metro trip lasts that long
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(VehicleDetails), findsNothing);
     });
   });
 
