@@ -26,7 +26,7 @@ Success means:
 
 ## Positioning
 
-The whole network moving in one place, from the city's official planned timetable, with time travel to any hour and day type at up to 60× speed.
+The whole network moving in one place, from the city's official planned timetable, with time travel to any hour and date at up to 60× speed.
 
 It is not a journey planner and not live tracking, because no real-time data exists. It is an independent, open-source project with no backend and no API key.
 
@@ -45,7 +45,7 @@ It is not a journey planner and not live tracking, because no real-time data exi
 - **Feature parity with the Lite app (roadmap F4):**
   - map with lines and animated vehicles;
   - themes and IT/EN;
-  - bottom sheets, departure boards, vehicle tracking, time travel (pause, up to 60×, day type, preset scenarios);
+  - bottom sheets, departure boards, vehicle tracking, time travel (pause, up to 60×, a date with shortcuts instead of the Lite app's day type, preset scenarios);
   - search, settings, accessibility.
 - **Later (F6):** surface routes along the streets, frequency heat-map, journey planner between two stops, suburban S lines if a usable feed exists, M5 Monza extension.
 - **Technical constraints:**

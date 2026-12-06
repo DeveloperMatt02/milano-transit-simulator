@@ -216,7 +216,11 @@ class SimControlsNotifier extends Notifier<SimControls> {
   SimulationClock get _clock => ref.read(clockProvider);
 
   @override
-  SimControls build() => _snapshot();
+  SimControls build() {
+    // `?simulation` (Lite app links) opens the app with real time off (author's decision).
+    if (ref.read(startInSimulationProvider) && _clock.isRealTime) _clock.setRealTimeMode(false);
+    return _snapshot();
+  }
 
   SimControls _snapshot() =>
       SimControls(realTime: _clock.isRealTime, playing: _clock.isPlaying, speed: _clock.isRealTime ? 1 : _clock.speed);
@@ -267,3 +271,8 @@ final placeIndexProvider = FutureProvider.autoDispose.family<PlaceIndex, CivilDa
       if (day.engine.places[id] case final place?) PlaceMatch(place: place, lines: lines, metro: metro.contains(id)),
   ]);
 });
+
+/// The page was opened with `?simulation` (or `#simulation`), as the Lite app's time-travel links.
+final startInSimulationProvider = Provider<bool>((ref) => simulationFromUrl(Uri.base));
+
+bool simulationFromUrl(Uri uri) => uri.queryParameters.containsKey('simulation') || uri.fragment.contains('simulation');

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:transit_core/transit_core.dart';
 
 import '../map/camera_math.dart';
@@ -10,12 +11,12 @@ import '../map/geojson.dart';
 import '../map/transit_map.dart';
 import '../map/vehicle_feed.dart';
 import '../sim/service_day.dart';
+import '../router.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
 import '../../l10n/app_localizations.dart';
 import 'detail_sheet.dart';
 import 'place_search.dart';
-import 'settings_screen.dart';
 import 'status_panel.dart';
 import 'timeline_bar.dart';
 
@@ -278,7 +279,7 @@ class _Status extends ConsumerWidget {
         status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
         feedVersion: value?.feedVersion,
         onSearch: value == null ? null : () => _openSearch(context, ref, value),
-        onSettings: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+        onSettings: () => context.go(settingsPath),
         realTime: ref.watch(simControlsProvider).realTime,
         onRealTimeChanged: ref.read(simControlsProvider.notifier).setRealTime,
         estimatedLines: value == null || !value.schedule.feedCoversDate

@@ -58,6 +58,13 @@ void main() {
     );
   });
 
+  test('?simulation or #simulation (Lite app links) start in simulation', () {
+    expect(simulationFromUrl(Uri.parse('https://x.org/?simulation')), isTrue);
+    expect(simulationFromUrl(Uri.parse('https://x.org/?lang=it&simulation')), isTrue);
+    expect(simulationFromUrl(Uri.parse('https://x.org/#simulation')), isTrue);
+    expect(simulationFromUrl(Uri.parse('https://x.org/?lang=it#/settings')), isFalse);
+  });
+
   test('?lang= picks a supported language, anything else follows the system', () {
     expect(localeFromQuery(Uri.parse('https://x.org/?lang=it')), const Locale('it'));
     expect(localeFromQuery(Uri.parse('https://x.org/?lang=EN')), const Locale('en'));

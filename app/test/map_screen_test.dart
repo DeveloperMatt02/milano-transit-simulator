@@ -8,6 +8,7 @@ import 'package:milano_transit/src/data/preferences.dart';
 import 'package:milano_transit/src/map/geojson.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
 import 'package:milano_transit/src/map/vehicle_feed.dart';
+import 'package:milano_transit/src/router.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/ui/detail_sheet.dart';
@@ -28,6 +29,7 @@ Future<FakeMap> _pumpApp(
   DateTime Function()? clock,
   double Function()? monotonicMs,
   Preferences? preferences,
+  bool simulation = false,
 }) async {
   final map = FakeMap();
   await tester.pumpWidget(
@@ -40,6 +42,7 @@ Future<FakeMap> _pumpApp(
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
         transitMapBuilderProvider.overrideWithValue(map.builder),
         if (preferences != null) preferencesProvider.overrideWithValue(preferences),
+        startInSimulationProvider.overrideWithValue(simulation),
       ],
       child: const MilanoTransitApp(),
     ),
@@ -436,6 +439,37 @@ void main() {
     );
     expect(Theme.of(tester.element(find.byType(StatusPanel))).brightness, Brightness.dark);
     expect(find.text('mer 9 dic 2026 · FERIALE'), findsOneWidget);
+  });
+
+  testWidgets('?simulation opens with real time off (author\'s decision)', (tester) async {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), simulation: true);
+    expect(find.byType(Slider), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
+
+  testWidgets('routes: settings at /settings, back to /, unknown locations to /', (tester) async {
+    final en = lookupAppLocalizations(const Locale('en'));
+    await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+    final router = ProviderScope.containerOf(tester.element(find.byType(StatusPanel))).read(routerProvider);
+    String location() => router.routerDelegate.currentConfiguration.uri.toString();
+    expect(location(), '/');
+
+    await tester.tap(find.byTooltip(en.settingsOpen));
+    await tester.pumpAndSettle();
+    expect(location(), settingsPath);
+    // Back on the map the frame loop never settles: pump a fixed time.
+    await tester.tap(find.byType(BackButton));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(location(), '/');
+    expect(find.byType(StatusPanel), findsOneWidget);
+
+    router.go('/simulation'); // an old Lite link (#simulation)
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(location(), '/');
   });
 
   testWidgets('at 03:00 the next service date is loaded', (tester) async {

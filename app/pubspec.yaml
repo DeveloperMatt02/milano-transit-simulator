@@ -16,6 +16,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.5.0
+  go_router: ^18.1.4 # 18.1.5 (2026-11-30) is newer than two weeks: held in pubspec.lock
   http: ^1.6.0
   intl: any # pinned by flutter_localizations
   maplibre_gl: ^0.27.1 # the version measured in F2 (ADR 0005); 0.28 needs a new decision
