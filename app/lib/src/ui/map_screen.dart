@@ -42,6 +42,12 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   Size _mapSize = Size.zero;
   String? _trackedFocused;
 
+  /// Frame time of the last camera move whose resting place the map has not reported yet: the
+  /// visible area is stale until then (at most [_boundsWait]), so it must not trigger moves.
+  Duration? _movedAt;
+  Duration _now = Duration.zero;
+  static const _boundsWait = Duration(seconds: 3);
+
   /// The place ringed on the map, and the one the camera was moved to after a search.
   String? _marked;
   String? _placeFocused;
@@ -75,7 +81,15 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _networkShown = null;
   }
 
-  void _onBounds(GeoBounds bounds) => _feed?.bounds = bounds;
+  void _onBounds(GeoBounds bounds) {
+    _feed?.bounds = bounds;
+    _movedAt = null;
+  }
+
+  void _focus(TransitMapController map, double lat, double lon, {double? zoom, required Offset offset}) {
+    _movedAt = _now;
+    unawaited(map.focus(lat, lon, zoom: zoom, offset: offset));
+  }
 
   void _onTap(MapHit hit) {
     if (hit is! FeatureHit) return;
@@ -114,14 +128,16 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final offset = uncoveredCentreOffset(covered);
     if (_trackedFocused != tracked) {
       _trackedFocused = tracked;
-      unawaited(map.focus(vehicle.lat, vehicle.lon, zoom: 14, offset: offset));
+      _focus(map, vehicle.lat, vehicle.lon, zoom: 14, offset: offset);
       return;
     }
+    final moved = _movedAt;
+    if (moved != null && _now - moved < _boundsWait) return;
     final bounds = _feed?.bounds;
     if (bounds != null &&
         _mapSize != Size.zero &&
         !uncovered(bounds, _mapSize, covered).contains(vehicle.lat, vehicle.lon)) {
-      unawaited(map.focus(vehicle.lat, vehicle.lon, offset: offset));
+      _focus(map, vehicle.lat, vehicle.lon, offset: offset);
     }
   }
 
@@ -139,13 +155,14 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       _placeFocused = id;
       final place = day.engine.places[selection.placeId];
       if (place != null) {
-        unawaited(map.focus(place.lat, place.lon, zoom: 15, offset: uncoveredCentreOffset(_covered(details: true))));
+        _focus(map, place.lat, place.lon, zoom: 15, offset: uncoveredCentreOffset(_covered(details: true)));
       }
     }
   }
 
   /// Every frame: advance the clock, follow the service date, push the positions.
   void _onFrame(Duration elapsed) {
+    _now = elapsed;
     final clock = ref.read(clockProvider);
     if (clock.tick()) {
       final date = ref.read(serviceDateProvider);

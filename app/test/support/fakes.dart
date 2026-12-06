@@ -30,8 +30,12 @@ class FakeMap implements TransitMapController {
   /// Taps the map: what the platform map would report for a tap on [hit].
   void Function(MapHit hit)? tap;
 
+  /// Reports a visible area, as the platform map does when the camera stops.
+  void Function(GeoBounds bounds)? reportBounds;
+
   TransitMapBuilder get builder => ({required onReady, required onBounds, required onTap}) {
     tap = onTap;
+    reportBounds = onBounds;
     return _FakeMapView(map: this, onReady: onReady, onBounds: onBounds);
   };
 }

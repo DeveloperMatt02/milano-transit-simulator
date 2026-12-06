@@ -7,6 +7,7 @@ import 'package:milano_transit/src/data/gtfs_repository.dart';
 import 'package:milano_transit/src/data/preferences.dart';
 import 'package:milano_transit/src/map/geojson.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
+import 'package:milano_transit/src/map/vehicle_feed.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/ui/detail_sheet.dart';
@@ -254,6 +255,30 @@ void main() {
       expect(zoom, 14);
       expect((lat - v.lat).abs() < 0.01 && (lon - v.lon).abs() < 0.01, isTrue);
       expect(offset.dy, lessThan(0)); // above the bottom sheet
+    });
+
+    testWidgets('one camera move per selection until the map reports where it stopped', (tester) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+      // A vehicle in the south of the fake's area (45.38-45.56): under the sheet once it opens.
+      final features = map.vehicles.last['features'] as List<Json>;
+      final south = features.firstWhere((f) => ((f['geometry'] as Json)['coordinates'] as List<double>)[1] < 45.44);
+      final [lon, lat] = (south['geometry'] as Json)['coordinates'] as List<double>;
+      map.tap!(FeatureHit(tripIds: [(south['properties'] as Json)['t'] as String], lat: lat, lon: lon));
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      expect(map.focuses, hasLength(1)); // the old bounds must not trigger a second move
+
+      // The camera stops elsewhere: the vehicle is out of sight, so the camera goes back to it.
+      map.reportBounds!(const GeoBounds(south: 45.60, west: 9.30, north: 45.65, east: 9.40));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      expect(map.focuses, hasLength(2));
+      expect(map.focuses.last.$3, isNull); // current zoom
     });
 
     testWidgets('the details close when the trip ends', (tester) async {
