@@ -74,6 +74,60 @@ void main() {
     expect(day.placeLines.length, greaterThan(1000));
   });
 
+  group('lines list', () {
+    test('without a dataset: every line of the estimate, metro first, numbers by value', () {
+      final day = build(CivilDate(2026, 12, 9));
+      final ids = day.lines.map((l) => l.id).toList();
+      expect(ids.take(5), ['M1', 'M2', 'M3', 'M4', 'M5']);
+      expect(ids.length, 5 + 142);
+      expect(ids.indexOf('2'), lessThan(ids.indexOf('15')));
+      expect(ids.indexOf('90'), lessThan(ids.indexOf('N25'))); // numbers before names
+      expect(day.lines.every((l) => l.source == TimetableSource.synthetic), isTrue);
+      expect(day.line('2')?.mode, TransitMode.tram);
+      expect(day.line('90')?.mode, TransitMode.trolleybus);
+    });
+
+    test('a valid feed: its lines only (ADR 0006 hides the others), estimated past coverage', () {
+      expect(build(CivilDate(2026, 10, 6), files: gtfs).lines.map((l) => (l.id, l.source)), [
+        ('M1', TimetableSource.gtfs),
+        ('15', TimetableSource.gtfs),
+        ('90', TimetableSource.gtfs),
+        ('N25', TimetableSource.gtfs),
+      ]);
+      expect(build(CivilDate(2026, 10, 9), files: gtfs).line('15')?.source, TimetableSource.synthetic);
+    });
+
+    test('a line the feed lists without a timetable on the date is listed as such', () {
+      // Renamed to a line the 2024-25 estimate does not know, with its coverage ended.
+      final renamed = fixtureGtfs(
+        editNetwork: (network) {
+          for (final r in network['routes'] as List<dynamic>) {
+            if ((r as Map<String, dynamic>)['name'] == '90') {
+              r['name'] = '9X';
+              r['coverage_end'] = '2026-10-05';
+            }
+          }
+        },
+      );
+      final line = build(CivilDate(2026, 10, 6), files: renamed).line('9X');
+      expect(line?.hasTimetable, isFalse);
+      expect(line?.mode, TransitMode.trolleybus);
+    });
+
+    test('routes of a line are read once per day', () {
+      final day = build(CivilDate(2026, 12, 9));
+      final routes = lineRoutesOf(day, '90');
+      expect(identical(lineRoutesOf(day, '90'), routes), isTrue);
+      expect(routes.stops, isNotEmpty);
+      expect(routes.headway(10 * 3600), isNotNull);
+    });
+
+    test('natural order of line ids', () {
+      final ids = ['N25', '2', 'M1', '15', 'N3', '90', '10', 'Z601', '9X'];
+      expect(ids..sort(compareLineIds), ['2', '9X', '10', '15', '90', 'M1', 'N3', 'N25', 'Z601']);
+    });
+  });
+
   test('in the background (an isolate on the VM) the result is the same', () async {
     final date = CivilDate(2026, 10, 6);
     final background = await buildServiceDayInBackground(DayRequest(date: date, synthetic: synthetic, gtfs: gtfs));

@@ -16,11 +16,13 @@ import '../state/providers.dart';
 import '../theme/noorda.dart';
 import '../../l10n/app_localizations.dart';
 import 'detail_sheet.dart';
+import 'line_badge.dart';
 import 'place_search.dart';
 import 'status_panel.dart';
 import 'timeline_bar.dart';
 
-/// The map with the metro network and its vehicles moving, and the status panel on top.
+/// The map with the metro network and its vehicles moving, the line chosen from the lines list
+/// with its stops and vehicles, and the status panel on top.
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
 
@@ -53,14 +55,19 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   String? _marked;
   String? _placeFocused;
 
+  /// The line drawn with the network last pushed, and the one the camera was fitted to.
+  String? _lineShown;
+  String? _lineFocused;
+
   /// Edges of the map covered by panels: the status panel at the top left; the details on the
   /// right (wide) or in the lower half (phone). Computed when needed, not at build time: the
   /// first camera move comes in the frame after the selection, before the next build.
   EdgeInsets _covered({required bool details}) {
     final timeline = ref.read(simControlsProvider).realTime ? 0.0 : 280.0;
+    final chip = ref.read(shownLineProvider) == null ? 0.0 : 56.0; // the shown line, under the panel
     return _mapSize.width >= sidePanelMinWidth
         ? EdgeInsets.only(right: details ? 380 + 24 : 0, bottom: timeline)
-        : EdgeInsets.only(top: 180, bottom: details ? _mapSize.height * 0.45 : timeline);
+        : EdgeInsets.only(top: 180 + chip, bottom: details ? _mapSize.height * 0.45 : timeline);
   }
 
   @override
@@ -96,13 +103,13 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     if (hit is! FeatureHit) return;
     final day = ref.read(serviceDayProvider(ref.read(serviceDateProvider))).value;
     if (day == null) return;
-    final places = {for (final s in day.metroStations) s.place.id: s.place};
     final vehicles = {for (final v in _running) v.tripId: v};
     final candidates = <TapCandidate>[
       for (final id in hit.tripIds)
         if (vehicles[id] case final v?) (id: id, vehicle: true, lat: v.lat, lon: v.lon),
+      // Metro stations and the shown line's stops.
       for (final id in hit.placeIds)
-        if (places[id] case final place?) (id: id, vehicle: false, lat: place.lat, lon: place.lon),
+        if (day.engine.places[id] case final place?) (id: id, vehicle: false, lat: place.lat, lon: place.lon),
     ];
     final best = nearestCandidate(candidates, hit.lat, hit.lon);
     if (best == null) return;
@@ -161,6 +168,23 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     }
   }
 
+  /// Fits the camera to a line chosen from the list, in the area the details leave free.
+  void _fitSelectedLine(TransitMapController map, ServiceDay day, Selection? selection) {
+    if (selection is! LineSelection) {
+      _lineFocused = null;
+      return;
+    }
+    if (!selection.focus || _lineFocused == selection.lineId) return;
+    _lineFocused = selection.lineId;
+    final bounds = shownLineBounds(day, selection.lineId);
+    if (bounds == null) return;
+    _movedAt = _now;
+    // On wide screens the status panel and the line's chip sit at the top left, over the map
+    // (on phones [_covered] already keeps the top clear): a whole line must fit below them.
+    final panel = _mapSize.width >= sidePanelMinWidth ? const EdgeInsets.only(top: 250) : EdgeInsets.zero;
+    unawaited(map.fitBounds(bounds, padding: _covered(details: true) + panel + const EdgeInsets.all(32)));
+  }
+
   /// Every frame: advance the clock, follow the service date, push the positions.
   void _onFrame(Duration elapsed) {
     _now = elapsed;
@@ -193,10 +217,25 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final map = _map;
     final feed = _feed;
     if (day == null || map == null || feed == null) return;
-    if (!identical(day, _networkShown)) {
+    var shown = ref.read(shownLineProvider);
+    if (shown != null && day.line(shown) == null) {
+      // A new service day hides the line (ADR 0006: missing from a valid feed).
+      ref.read(shownLineProvider.notifier).hide();
+      shown = null;
+    }
+    // A new day, a new map (theme) or another line: push the network and the line again.
+    if (!identical(day, _networkShown) || shown != _lineShown) {
       _networkShown = day;
+      _lineShown = shown;
       unawaited(
-        map.showNetwork(lines: metroLinesGeoJson(day, _palette), stations: metroStationsGeoJson(day, _palette)),
+        map.showNetwork(
+          lines: metroLinesGeoJson(day, _palette, highlight: shown),
+          stations: metroStationsGeoJson(day, _palette),
+        ),
+      );
+      final line = shown == null ? null : shownLineGeoJson(day, shown, _palette);
+      unawaited(
+        map.showLine(routes: line?.routes ?? featureCollection([]), stops: line?.stops ?? featureCollection([])),
       );
     }
     _positionsWatch
@@ -206,10 +245,17 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _positionsMs = _positionsMs * 0.9 + _positionsWatch.elapsedMicroseconds / 1000 * 0.1;
     final selection = ref.read(selectionProvider);
     final tracked = selection is VehicleSelection ? selection.tripId : null;
-    feed.frame(running.where((v) => v.trip.mode == TransitMode.metro), _palette, tracked: tracked);
+    // The metro, the shown line and the tracked vehicle (which may belong to a line no longer
+    // shown: the camera must not follow a vehicle that is not drawn).
+    feed.frame(
+      running.where((v) => v.trip.mode == TransitMode.metro || v.lineId == shown || v.tripId == tracked),
+      _palette,
+      tracked: tracked,
+    );
     if (uiTick) {
       _follow(map, tracked);
       _markSelectedPlace(map, day, selection);
+      _fitSelectedLine(map, day, selection);
     }
   }
 
@@ -222,12 +268,19 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     }
     final buildMap = ref.watch(transitMapBuilderProvider);
     final selected = ref.watch(selectionProvider) != null;
+    final shown = ref.watch(shownLineProvider);
     _mapSize = MediaQuery.sizeOf(context);
     return PopScope(
-      // Back (Android gesture or button) closes the details before leaving the app.
-      canPop: !selected,
+      // Back (Android gesture or button) closes the details, then hides the shown line, before
+      // leaving the app.
+      canPop: !selected && shown == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) ref.read(selectionProvider.notifier).select(null);
+        if (didPop) return;
+        if (selected) {
+          ref.read(selectionProvider.notifier).select(null);
+        } else {
+          ref.read(shownLineProvider.notifier).hide();
+        }
       },
       child: Scaffold(
         body: Stack(
@@ -240,7 +293,17 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
                 padding: const EdgeInsets.all(12),
                 child: Align(
                   alignment: Alignment.topLeft,
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: const _Status()),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _Status(),
+                        if (shown != null) ...[const SizedBox(height: 8), _ShownLineChip(lineId: shown)],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -271,6 +334,7 @@ class _Status extends ConsumerWidget {
     final day = ref.watch(serviceDayProvider(date));
     final value = day.value;
     final stats = ref.watch(feedStatsProvider);
+    final shown = ref.watch(shownLineProvider);
     return GestureDetector(
       onTap: ref.read(diagnosticsProvider.notifier).toggle,
       child: StatusPanel(
@@ -278,6 +342,7 @@ class _Status extends ConsumerWidget {
         date: date,
         status: day.hasError && !day.hasValue ? TimetableStatus.failed : StatusPanel.statusOf(value),
         feedVersion: value?.feedVersion,
+        onLines: () => context.go(linesPath),
         onSearch: value == null ? null : () => _openSearch(context, ref, value),
         onSettings: () => context.go(settingsPath),
         realTime: ref.watch(simControlsProvider).realTime,
@@ -287,6 +352,10 @@ class _Status extends ConsumerWidget {
             : [
                 for (final line in value.metroLines)
                   if (value.schedule.sources[line.id] == TimetableSource.synthetic) line.id,
+                if (shown != null &&
+                    value.line(shown)?.mode != TransitMode.metro &&
+                    value.schedule.sources[shown] == TimetableSource.synthetic)
+                  shown,
               ],
         diagnostics: !ref.watch(diagnosticsProvider) || value == null
             ? null
@@ -313,4 +382,58 @@ Future<void> _openSearch(BuildContext context, WidgetRef ref, ServiceDay day) as
     delegate: PlaceSearchDelegate(index: index, lineModes: day.lineModes, l10n: l10n),
   );
   if (id != null) ref.read(selectionProvider.notifier).select(StationSelection(id, focus: true));
+}
+
+/// The line shown on the map, under the status panel: a tap reopens its details, the cross
+/// hides it (the Lite app deselected it in its list).
+class _ShownLineChip extends ConsumerWidget {
+  const _ShownLineChip({required this.lineId});
+
+  final String lineId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    final day = ref.watch(serviceDayProvider(ref.watch(serviceDateProvider))).value;
+    final mode = day?.line(lineId)?.mode ?? TransitMode.bus;
+    return Material(
+      color: p.panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: BorderSide(color: p.hair),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () => ref.read(selectionProvider.notifier).select(LineSelection(lineId)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 10, right: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LineBadge(lineId, mode: mode, size: 24),
+                    const SizedBox(width: 8),
+                    Text(
+                      l.linesName(lineId),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.fg),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: l.lineHide(lineId),
+            icon: const Icon(Icons.close, size: 20),
+            onPressed: ref.read(shownLineProvider.notifier).hide,
+          ),
+        ],
+      ),
+    );
+  }
 }

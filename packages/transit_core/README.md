@@ -10,7 +10,8 @@ The timetable and simulation engine of Milano Transit Simulator, in pure Dart (n
 | `synthetic.dart` | Readers of `js/data/*.js` and the synthetic scheduler (service levels → trips) | `js/scheduler.js` |
 | `gtfs.dart` | Reader of the GTFS datasets (format v1, built by `scripts/build_gtfs.py`), coverage rule (first date of the feed ≤ date ≤ `coverage_end`, ADR 0006), trips of a service day, polylines | — |
 | `schedule.dart` | `ScheduleComposer`: for each line and day, GTFS when it covers the date, otherwise synthetic; a line missing from a valid feed is not shown (ADR 0004, ADR 0006); night lines always under their public name (`125` in the open data → `N25`) | — |
-| `engine.dart` | `TransitEngine`: vehicle positions and departure boards, with time-bucket and per-place indexes | `js/simulation-engine.js` |
+| `engine.dart` | `TransitEngine`: vehicle positions, vehicles per line and departure boards, with time-bucket and per-place indexes | `js/simulation-engine.js` |
+| `lines.dart` | `LineRoutes`: a line's distinct stop sequences and their direction, major routes, stops, termini and current headway, read from its trips of the day (a GTFS line has no paths or service levels) | `getHeadway`, `percorsi` in `js/scheduler.js` |
 | `clock.dart` | `SimulationClock`: real-time or manual, speed, pause, wrap at 27:00 | `js/simulation-engine.js` |
 
 ```dart
@@ -19,6 +20,7 @@ final day = composer.compose(milanTime(DateTime.now()).serviceDate);
 final engine = TransitEngine(day.trips, composer.places());
 final vehicles = engine.activeVehicles(clock.simTime);
 final board = engine.departures('duomo', clock.simTime);
+final m1 = LineRoutes.fromTrips('M1', day.trips, composer.places()); // m1.stops, m1.headway(t)
 // day.estimatedLines -> lines shown with estimated times (notice in the UI)
 ```
 

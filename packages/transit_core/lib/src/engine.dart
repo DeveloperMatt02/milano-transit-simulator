@@ -145,6 +145,16 @@ class TransitEngine {
   /// Vehicles of one line running at [t].
   int countActive(String lineId, num t) => _active(t, lineId).length;
 
+  /// Vehicles running at [t], line by line (lines with none are absent): one pass for a list
+  /// of every line.
+  Map<String, int> activeCountsByLine(num t) {
+    final out = <String, int>{};
+    for (final v in _active(t, null)) {
+      out[v.lineId] = (out[v.lineId] ?? 0) + 1;
+    }
+    return out;
+  }
+
   List<VehicleState> _active(num t, String? lineId) {
     final out = <VehicleState>[];
     for (final i in _candidates(t)) {

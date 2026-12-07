@@ -22,6 +22,7 @@ class StatusPanel extends StatelessWidget {
     this.diagnostics,
     this.realTime,
     this.onRealTimeChanged,
+    this.onLines,
     this.onSearch,
     this.onSettings,
   });
@@ -41,6 +42,9 @@ class StatusPanel extends StatelessWidget {
   /// The real-time switch (off: time travel); hidden when [onRealTimeChanged] is null.
   final bool? realTime;
   final ValueChanged<bool>? onRealTimeChanged;
+
+  /// Opens the lines list; the button is hidden when null.
+  final VoidCallback? onLines;
 
   /// Opens the places search; the button is hidden when null.
   final VoidCallback? onSearch;
@@ -117,6 +121,8 @@ class StatusPanel extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (onLines != null)
+                        IconButton(tooltip: l.linesOpen, icon: const Icon(Icons.route_outlined), onPressed: onLines),
                       if (onSearch != null)
                         IconButton(tooltip: l.searchOpen, icon: const Icon(Icons.search), onPressed: onSearch),
                       if (onSettings != null)

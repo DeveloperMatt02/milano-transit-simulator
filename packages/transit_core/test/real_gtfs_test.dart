@@ -101,6 +101,25 @@ void main() {
       }
     });
 
+    test('line routes from the trips: major patterns, stops with places, plausible headways', () {
+      final day = composer.compose(buildDay);
+      final lines = {for (final t in day.trips) t.lineId};
+      expect(lines.length, greaterThan(100));
+      for (final line in lines) {
+        final routes = LineRoutes.fromTrips(line, day.trips, places);
+        expect(routes.outbound, isNotEmpty, reason: line);
+        expect(routes.stops.every((id) => places[id] != null), isTrue, reason: line);
+        final headway = routes.headway(8.25 * 3600);
+        if (headway != null) expect(headway, inInclusiveRange(30, 2 * 3600), reason: line);
+      }
+      final m1 = LineRoutes.fromTrips('M1', day.trips, places);
+      expect(m1.stops, containsAll(['rho_fiera', 'bisceglie', 'sesto_1_maggio']));
+      for (final line in ['M1', 'M2', 'M3', 'M4', 'M5']) {
+        final headway = LineRoutes.fromTrips(line, day.trips, places).headway(8.25 * 3600);
+        expect(headway, inInclusiveRange(60, 900), reason: line); // up to 15 min: holidays, early Sundays
+      }
+    });
+
     test('no route of the feed uses an AMAT night-line number (canonicalLineId would redirect it)', () {
       for (final r in dataset.routes) {
         expect(syntheticLineAliases.containsKey(r.name), isFalse, reason: r.name);

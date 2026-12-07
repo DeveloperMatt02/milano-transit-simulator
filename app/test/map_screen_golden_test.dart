@@ -1,5 +1,6 @@
 // The map screen on a phone (412 × 892 dp, like the OnePlus Nord 4) with a station's board,
-// then a tracked vehicle, open over the fake map. Regenerate with Flutter 3.47.7 only (--update-goldens).
+// then a tracked vehicle, open over the fake map; the lines list and a line's details.
+// Regenerate with Flutter 3.47.7 only (--update-goldens).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,9 @@ void main() {
   setUpAll(loadAppFonts);
 
   for (final (brightness, locale) in const [(Brightness.light, Locale('it')), (Brightness.dark, Locale('en'))]) {
-    testWidgets('station board, ${brightness.name}, ${locale.languageCode}', (tester) async {
+    /// The app on a phone at 08:00 on Wednesday 9 December 2026, no dataset (estimated
+    /// timetable), in [brightness] and [locale].
+    Future<FakeMap> pumpApp(WidgetTester tester) async {
       tester.view.physicalSize = const Size(412, 892);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -30,7 +33,6 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            // 08:00 on Wednesday 9 December 2026, no dataset: the estimated timetable.
             clockProvider.overrideWithValue(
               SimulationClock(now: () => DateTime.utc(2026, 12, 9, 7), monotonicMs: () => 0),
             ),
@@ -46,6 +48,35 @@ void main() {
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 300));
       }
+      return map;
+    }
+
+    testWidgets('lines list and line details, ${brightness.name}, ${locale.languageCode}', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byIcon(Icons.route_outlined));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await expectLater(
+        find.byType(MilanoTransitApp),
+        matchesGoldenFile('goldens/lines_${brightness.name}_${locale.languageCode}.png'),
+      );
+
+      // Trolleybus 90, from the search: drawn on the map (fake), its details open.
+      await tester.enterText(find.byType(TextField), '90');
+      await tester.pump();
+      await tester.tap(find.textContaining(RegExp(r'^Lin(e|ea) 90$')));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await expectLater(
+        find.byType(MilanoTransitApp),
+        matchesGoldenFile('goldens/line_${brightness.name}_${locale.languageCode}.png'),
+      );
+    });
+
+    testWidgets('station board, ${brightness.name}, ${locale.languageCode}', (tester) async {
+      final map = await pumpApp(tester);
       map.tap!(const FeatureHit(placeIds: ['duomo']));
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 300));

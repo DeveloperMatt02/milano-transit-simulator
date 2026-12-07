@@ -12,6 +12,8 @@ import 'package:milano_transit/src/router.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/ui/detail_sheet.dart';
+import 'package:milano_transit/src/ui/line_details.dart';
+import 'package:milano_transit/src/ui/lines_screen.dart';
 import 'package:milano_transit/src/ui/settings_screen.dart';
 import 'package:milano_transit/src/ui/line_badge.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
@@ -337,6 +339,203 @@ void main() {
     expect(find.byType(Slider), findsNothing);
     expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
     expect(find.text('08:00:00'), findsOneWidget);
+  });
+
+  group('lines', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+
+    Future<void> settle(WidgetTester tester, [int frames = 3]) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    Future<FakeMap> phone(WidgetTester tester, {DateTime? now, GtfsLoad? gtfs}) {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      return _pumpApp(tester, now: now ?? DateTime.utc(2026, 12, 9, 7), gtfs: gtfs);
+    }
+
+    ProviderContainer container(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+
+    List<Json> features(Json collection) => collection['features'] as List<Json>;
+    Object? prop(Json feature, String key) => (feature['properties'] as Json)[key];
+
+    /// From the status panel's button, the list filtered to [query], then the line.
+    Future<void> chooseFromList(WidgetTester tester, String query, String line) async {
+      await tester.tap(find.byTooltip(en.linesOpen));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump();
+      await tester.tap(find.text(en.linesName(line)));
+      await settle(tester, 4);
+    }
+
+    testWidgets('the list: metro first, kinds, search, vehicles now, the app-wide notice', (tester) async {
+      await phone(tester);
+      await tester.tap(find.byTooltip(en.linesOpen));
+      await settle(tester);
+      expect(find.byType(LinesScreen), findsOneWidget);
+      expect(find.text(en.linesName('M1')), findsOneWidget);
+      expect(find.text(en.noticeAppEstimated), findsOneWidget); // no dataset: every line estimated
+      expect(find.text(en.linesEstimated, findRichText: true), findsNothing); // so no per-row marker
+
+      await tester.tap(find.widgetWithText(ChoiceChip, en.filterTram));
+      await tester.pump();
+      expect(find.text(en.linesName('M1')), findsNothing);
+      expect(find.text(en.linesName('2')), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, en.filterAll));
+      await tester.enterText(find.byType(TextField), '90');
+      await tester.pump();
+      expect(find.text(en.linesName('90')), findsOneWidget);
+      expect(find.text(en.linesName('2')), findsNothing);
+      // 08:00 on a weekday: trolleybuses running.
+      expect(find.textContaining(RegExp(r'^Trolleybus · IN SERVICE'), findRichText: true), findsWidgets);
+      expect(find.textContaining(RegExp(r'^\d+ vehicles$')), findsWidgets);
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump();
+      expect(find.text(en.linesNone), findsOneWidget);
+    });
+
+    testWidgets('a line: drawn with its stops, camera on it, details; a stop opens its board, the line stays', (
+      tester,
+    ) async {
+      final map = await phone(tester);
+      await chooseFromList(tester, '90', '90');
+      expect(find.byType(StatusPanel), findsOneWidget); // back on the map
+      expect(find.byType(LineDetails), findsOneWidget);
+      expect(find.text(en.filterFilobus), findsOneWidget);
+      expect(find.textContaining('every ~'), findsOneWidget);
+      expect(find.text(en.panelTermini), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^[^\n]+\n[^\n]+$')), findsOneWidget); // two termini, one per line
+      expect(find.text(en.panelStopsList), findsOneWidget);
+
+      final line = map.lines.last;
+      expect(features(line.routes), isNotEmpty);
+      expect(features(line.routes).map((f) => prop(f, 'l')), everyElement('90'));
+      expect(features(line.stops).map((f) => prop(f, 'id')), everyElement(isA<String>()));
+      expect(features(map.networks.last).map((f) => prop(f, 'o')), everyElement(0.3)); // metro faded
+      expect(features(map.vehicles.last).map((f) => prop(f, 'l')), contains('90'));
+      expect(map.fits, hasLength(1));
+      final (bounds, padding) = map.fits.single;
+      expect(bounds.north, greaterThan(bounds.south));
+      expect(padding.top, greaterThan(200)); // status panel and the line's chip
+      expect(padding.bottom, greaterThan(300)); // the details
+
+      await tester.tap(find.text(en.panelShow).first);
+      await settle(tester);
+      expect(find.byType(StationDetails), findsOneWidget);
+      expect(find.byTooltip(en.lineHide('90')), findsOneWidget);
+      expect(features(map.lines.last.routes), isNotEmpty);
+      expect(map.fits, hasLength(1));
+
+      // The chip reopens the line's details.
+      await tester.tap(find.text(en.linesName('90')));
+      await settle(tester);
+      expect(find.byType(LineDetails), findsOneWidget);
+    });
+
+    testWidgets('a tap on a stop of the shown line opens its board', (tester) async {
+      final map = await phone(tester);
+      container(tester).read(shownLineProvider.notifier).show('90');
+      await settle(tester);
+      final stop = features(map.lines.last.stops).first;
+      final [lon, lat] = (stop['geometry'] as Json)['coordinates'] as List<double>;
+      map.tap!(FeatureHit(placeIds: [prop(stop, 'id')! as String], lat: lat, lon: lon));
+      await settle(tester);
+      expect(container(tester).read(selectionProvider), StationSelection(prop(stop, 'id')! as String));
+      expect(container(tester).read(shownLineProvider), '90');
+    });
+
+    testWidgets('hidden by back once the details are closed, or by its chip', (tester) async {
+      final map = await phone(tester);
+      container(tester).read(shownLineProvider.notifier).show('90');
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byType(LineDetails), findsNothing);
+      expect(container(tester).read(shownLineProvider), '90');
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(container(tester).read(shownLineProvider), isNull);
+      expect(features(map.lines.last.routes), isEmpty);
+      expect(features(map.networks.last).map((f) => prop(f, 'o')), everyElement(1.0));
+
+      container(tester).read(shownLineProvider.notifier).show('2');
+      await settle(tester);
+      await tester.tap(find.byTooltip(en.lineHide('2')));
+      await settle(tester);
+      expect(container(tester).read(shownLineProvider), isNull);
+      expect(container(tester).read(selectionProvider), isNull);
+      expect(features(map.lines.last.routes), isEmpty);
+    });
+
+    testWidgets('a tracked vehicle stays on the map when its line is hidden', (tester) async {
+      final map = await phone(tester);
+      container(tester).read(shownLineProvider.notifier).show('90');
+      await settle(tester);
+      final trip = features(map.vehicles.last).firstWhere((f) => prop(f, 'l') == '90');
+      map.tap!(FeatureHit(tripIds: [prop(trip, 't')! as String]));
+      await settle(tester);
+      expect(find.byType(VehicleDetails), findsOneWidget);
+      await tester.tap(find.byTooltip(en.lineHide('90')));
+      await settle(tester);
+      final shown = features(map.vehicles.last).where((f) => prop(f, 'l') == '90').map((f) => prop(f, 't'));
+      expect(shown, [prop(trip, 't')]);
+      expect(find.byType(VehicleDetails), findsOneWidget);
+    });
+
+    testWidgets('kept through a theme switch and a date change; cleared by a day that hides it', (tester) async {
+      // 2 November 2026: the fixture dataset has expired, every line is estimated (tram 2 too).
+      final map = await phone(
+        tester,
+        now: DateTime.utc(2026, 11, 2, 8),
+        gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache),
+      );
+      container(tester).read(shownLineProvider.notifier).show('2');
+      await settle(tester);
+      final pushed = map.lines.length;
+      final light = prop(features(map.lines.last.routes).first, 'c');
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await settle(tester);
+      expect(map.lines.length, greaterThan(pushed));
+      expect(features(map.lines.last.routes), isNotEmpty);
+      expect(prop(features(map.lines.last.routes).first, 'c'), isNot(light));
+
+      container(tester).read(simControlsProvider.notifier).setDate(CivilDate(2026, 11, 3));
+      await settle(tester, 4);
+      expect(find.text('Tue 3 Nov 2026 · WEEKDAY'), findsOneWidget);
+      expect(container(tester).read(shownLineProvider), '2');
+      expect(features(map.lines.last.routes), isNotEmpty);
+
+      // Inside the feed's window the feed is valid and does not list tram 2: hidden (ADR 0006).
+      container(tester).read(simControlsProvider.notifier).setDate(CivilDate(2026, 10, 6));
+      await settle(tester, 4);
+      expect(container(tester).read(shownLineProvider), isNull);
+      expect(container(tester).read(selectionProvider), isNull);
+      expect(features(map.lines.last.routes), isEmpty);
+    });
+
+    testWidgets('a tram past its coverage: marked in the list, the ADR 0006 notice in its details', (tester) async {
+      await phone(tester, now: DateTime.utc(2026, 10, 9, 8), gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache));
+      await tester.tap(find.byTooltip(en.linesOpen));
+      await settle(tester);
+      expect(find.text(en.linesName('M1')), findsOneWidget);
+      expect(find.text(en.linesName('2')), findsNothing); // not in the feed: hidden
+      expect(find.textContaining(en.linesEstimated, findRichText: true), findsOneWidget); // tram 15 only
+      await tester.tap(find.text(en.linesName('15')));
+      await settle(tester, 4);
+      expect(find.byType(LineDetails), findsOneWidget);
+      expect(find.text(en.noticeLineEstimated), findsOneWidget);
+      // The status panel names it too, while it is on the map.
+      expect(find.textContaining('Estimated times on 15'), findsOneWidget);
+    });
   });
 
   group('search', () {

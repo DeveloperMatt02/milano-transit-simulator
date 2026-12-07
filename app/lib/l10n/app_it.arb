@@ -130,5 +130,12 @@
   "aboutLicenses": "Licenze open source",
   "languageAuto": "Automatico (lingua del dispositivo)",
   "languageItalian": "Italiano",
-  "languageEnglish": "English"
+  "languageEnglish": "English",
+  "filterMetro": "Metro",
+  "linesOpen": "Linee",
+  "linesEstimated": "ORARI STIMATI",
+  "linesNoTimetable": "SENZA ORARIO",
+  "lineNoTimetable": "Nessun orario per questa linea in questa data: l'orario ufficiale ATM non la copre e la stima 2024-25 non la include.",
+  "lineNoTrips": "Nessuna corsa in questa data.",
+  "lineHide": "Nascondi la linea {id}"
 }

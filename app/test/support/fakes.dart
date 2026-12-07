@@ -14,6 +14,18 @@ class FakeMap implements TransitMapController {
   /// Places ringed (null: cleared).
   final marks = <(double, double)?>[];
 
+  /// Lines shown: (routes, stops); empty collections when cleared.
+  final lines = <({Json routes, Json stops})>[];
+
+  /// Camera fits asked by the app.
+  final fits = <(GeoBounds, EdgeInsets)>[];
+
+  @override
+  Future<void> showLine({required Json routes, required Json stops}) async => lines.add((routes: routes, stops: stops));
+
+  @override
+  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero}) async => fits.add((bounds, padding));
+
   @override
   Future<void> showNetwork({required Json lines, required Json stations}) async => networks.add(lines);
 

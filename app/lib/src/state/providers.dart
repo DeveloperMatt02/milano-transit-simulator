@@ -158,7 +158,7 @@ Locale? localeFromQuery(Uri uri) {
   return supportedLanguages.contains(lang) ? Locale(lang!) : null;
 }
 
-/// What the detail sheet shows (lines join with a later F4 step).
+/// What the detail sheet shows.
 sealed class Selection {
   const Selection();
 }
@@ -191,7 +191,49 @@ class VehicleSelection extends Selection {
   int get hashCode => tripId.hashCode;
 }
 
+/// A line: frequency, termini, stops. Chosen from the lines list, which also draws it on the
+/// map ([shownLineProvider]).
+class LineSelection extends Selection {
+  const LineSelection(this.lineId, {this.focus = false});
+
+  final String lineId;
+
+  /// Fit the camera to the line (chosen from the list). Not part of equality.
+  final bool focus;
+
+  @override
+  bool operator ==(Object other) => other is LineSelection && other.lineId == lineId;
+
+  @override
+  int get hashCode => lineId.hashCode;
+}
+
 final selectionProvider = NotifierProvider<SelectionNotifier, Selection?>(SelectionNotifier.new);
+
+/// The line drawn on the map with its stops and vehicles, as the Lite app's selected surface
+/// line or highlighted metro line. Kept apart from [selectionProvider]: a stop of the line can
+/// be in the details while the line stays on the map, until it is hidden or another is chosen.
+final shownLineProvider = NotifierProvider<ShownLineNotifier, String?>(ShownLineNotifier.new);
+
+class ShownLineNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Draws [lineId] and opens its details, with the camera on it.
+  void show(String lineId) {
+    state = lineId;
+    ref.read(selectionProvider.notifier).select(LineSelection(lineId, focus: true));
+  }
+
+  /// Removes the line from the map, and its details if they are open.
+  void hide() {
+    final line = state;
+    state = null;
+    if (ref.read(selectionProvider) case LineSelection(:final lineId) when lineId == line) {
+      ref.read(selectionProvider.notifier).select(null);
+    }
+  }
+}
 
 class SelectionNotifier extends Notifier<Selection?> {
   @override

@@ -576,5 +576,38 @@
   "languageEnglish": "English",
   "@languageEnglish": {
     "description": "Settings: languageEnglish"
+  },
+  "filterMetro": "Metro",
+  "@filterMetro": {
+    "description": "Lines list: metro filter (the Lite app had a separate metro view)"
+  },
+  "linesOpen": "Lines",
+  "@linesOpen": {
+    "description": "Status panel: button tooltip and title of the lines list"
+  },
+  "linesEstimated": "ESTIMATED TIMES",
+  "@linesEstimated": {
+    "description": "Lines list: a line shown with estimated times (ADR 0006)"
+  },
+  "linesNoTimetable": "NO TIMETABLE",
+  "@linesNoTimetable": {
+    "description": "Lines list: a line listed by the feed with no timetable on the date"
+  },
+  "lineNoTimetable": "No timetable for this line on this date: the official ATM timetable does not cover it, and the 2024-25 estimate does not include it.",
+  "@lineNoTimetable": {
+    "description": "Line details: a line listed by the feed with no timetable on the date"
+  },
+  "lineNoTrips": "No trips on this date.",
+  "@lineNoTrips": {
+    "description": "Line details: a line without trips on the service date"
+  },
+  "lineHide": "Hide line {id}",
+  "@lineHide": {
+    "description": "Map: button that removes the line drawn on the map",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
   }
 }

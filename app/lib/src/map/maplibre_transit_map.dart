@@ -61,6 +61,8 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     final p = _palette;
     await map.addGeoJsonSource('metro-lines', _empty);
     await map.addGeoJsonSource('metro-stations', _empty);
+    await map.addGeoJsonSource('line-routes', _empty);
+    await map.addGeoJsonSource('line-stops', _empty);
     await map.addGeoJsonSource('selected-place', _empty);
     await map.addGeoJsonSource('vehicles', _empty);
     await map.addLineLayer(
@@ -77,6 +79,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
           15,
           7,
         ],
+        lineOpacity: ['get', 'o'],
         lineCap: 'round',
         lineJoin: 'round',
       ),
@@ -113,6 +116,47 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
           2,
           1.5,
         ],
+      ),
+      minzoom: 11,
+      enableInteraction: false,
+    );
+    // The line shown from the lines list, above the metro network: its routes, then its stops
+    // (tappable, as metro stations).
+    await map.addLineLayer(
+      'line-routes',
+      'line-routes',
+      const LineLayerProperties(
+        lineColor: ['get', 'c'],
+        lineWidth: [
+          Expressions.interpolate,
+          ['linear'],
+          [Expressions.zoom],
+          10,
+          3,
+          15,
+          8,
+        ],
+        lineCap: 'round',
+        lineJoin: 'round',
+      ),
+      enableInteraction: false,
+    );
+    await map.addCircleLayer(
+      'line-stops',
+      'line-stops',
+      CircleLayerProperties(
+        circleColor: cssHex(p.stationCore),
+        circleRadius: [
+          Expressions.interpolate,
+          ['linear'],
+          [Expressions.zoom],
+          11,
+          2,
+          15,
+          5,
+        ],
+        circleStrokeColor: ['get', 'c'],
+        circleStrokeWidth: 1.5,
       ),
       minzoom: 11,
       enableInteraction: false,
@@ -185,12 +229,12 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     final rect = Rect.fromCenter(center: Offset(point.x, point.y), width: side, height: side);
     final List<dynamic> features;
     try {
-      features = await map.queryRenderedFeaturesInRect(rect, const ['vehicles', 'metro-stations'], null);
+      features = await map.queryRenderedFeaturesInRect(rect, const ['vehicles', 'line-stops', 'metro-stations'], null);
     } on Object {
       widget.onTap(const NothingHit());
       return;
     }
-    // Vehicles carry their trip in `t`, stations their place in `id` (geojson.dart).
+    // Vehicles carry their trip in `t`, stations and stops their place in `id` (geojson.dart).
     final places = <String>[];
     final trips = <String>[];
     for (final feature in features) {
@@ -267,6 +311,30 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
                 'properties': <String, Object>{},
               },
             ]),
+    );
+  }
+
+  @override
+  Future<void> showLine({required Json routes, required Json stops}) async {
+    final map = _map;
+    if (map == null || !_layersAdded) return;
+    await map.setGeoJsonSource('line-routes', routes);
+    await map.setGeoJsonSource('line-stops', stops);
+  }
+
+  @override
+  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero}) async {
+    final map = _map;
+    if (map == null) return;
+    await map.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(southwest: LatLng(bounds.south, bounds.west), northeast: LatLng(bounds.north, bounds.east)),
+        left: padding.left,
+        top: padding.top,
+        right: padding.right,
+        bottom: padding.bottom,
+      ),
+      duration: const Duration(milliseconds: 600),
     );
   }
 

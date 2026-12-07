@@ -24,6 +24,13 @@ abstract interface class TransitMapController {
 
   /// Rings the selected station or stop (surface stops are not drawn otherwise); null clears it.
   Future<void> markPlace(double? lat, double? lon);
+
+  /// Replaces the line shown on the map: its routes and its stops (empty collections clear it).
+  Future<void> showLine({required Json routes, required Json stops});
+
+  /// Moves the camera so that [bounds] fit the view less [padding] (the panels, in logical
+  /// pixels).
+  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero});
 }
 
 /// What a tap on the map hit: stations and vehicles near the finger, or nothing.

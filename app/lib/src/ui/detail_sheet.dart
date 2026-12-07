@@ -8,14 +8,14 @@ import '../state/providers.dart';
 import '../theme/noorda.dart';
 import 'departure_board.dart';
 import 'line_badge.dart';
+import 'line_details.dart';
 
 /// Width from which the details open in a side panel, as on the Lite app's desktop layout;
 /// below it they open in a bottom sheet (Material's expanded window class starts at 840 dp).
 const sidePanelMinWidth = 840.0;
 
-/// The selected station or vehicle (lines follow in a later F4 step): a side panel on wide
-/// screens, a draggable bottom sheet on phones (half height, up to nearly full; dragging it
-/// down closes it).
+/// The selected station, vehicle or line: a side panel on wide screens, a draggable bottom
+/// sheet on phones (half height, up to nearly full; dragging it down closes it).
 class DetailSheet extends ConsumerWidget {
   const DetailSheet({super.key});
 
@@ -28,6 +28,7 @@ class DetailSheet extends ConsumerWidget {
     final content = switch (selection) {
       StationSelection(:final placeId) => StationDetails(key: ValueKey(placeId), placeId: placeId),
       VehicleSelection(:final tripId) => VehicleDetails(key: ValueKey(tripId), tripId: tripId),
+      LineSelection(:final lineId) => LineDetails(key: ValueKey('line $lineId'), lineId: lineId),
     };
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -235,21 +236,7 @@ class VehicleDetails extends ConsumerWidget {
     final upcoming = [for (var i = first; i < trip.length && i < first + 8; i++) i];
 
     Widget box(String title, String value) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(3)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: label.copyWith(fontSize: 10)),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: mono.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.fg),
-            ),
-          ],
-        ),
-      ),
+      child: DataBox(title: title, value: value),
     );
 
     return Column(
@@ -286,12 +273,21 @@ class VehicleDetails extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         if (v.status == VehicleStatus.moving && next != null) ...[
+          // Surface stop names are long ("V.le Isonzo, 4 dopo P.le Lodi"): half the row each.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(name(v.currentStopId), style: TextStyle(fontSize: 12.5, color: p.fg2)),
               ),
-              Text(name(next), style: TextStyle(fontSize: 12.5, color: p.fg2)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  name(next),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 12.5, color: p.fg2),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -337,6 +333,48 @@ class VehicleDetails extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A labelled value of the details (the Lite app's data boxes).
+class DataBox extends StatelessWidget {
+  const DataBox({super.key, required this.title, required this.value, this.mono = true});
+
+  final String title;
+  final String value;
+
+  /// Figures in IBM Plex Mono; names in the text font.
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(3)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: mono
+                ? TextStyle(
+                    fontFamily: fontMono,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: p.fg,
+                  )
+                : TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.fg),
+          ),
+        ],
+      ),
     );
   }
 }

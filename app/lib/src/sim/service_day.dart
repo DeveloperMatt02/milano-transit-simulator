@@ -37,6 +37,48 @@ class MetroStationShape {
   bool get isInterchange => lines.length > 1;
 }
 
+/// A line the lines list shows on a service day. ADR 0006: a line missing from a valid feed is
+/// hidden, so it has no [LineInfo]; a line the feed lists with no timetable on the date (past
+/// its coverage, and not in the 2024-25 estimate) is listed as such.
+class LineInfo {
+  const LineInfo({required this.id, required this.mode, required this.source});
+
+  final String id;
+  final TransitMode mode;
+
+  /// GTFS or estimated; [TimetableSource.none] for a listed line without a timetable today.
+  final TimetableSource source;
+
+  bool get hasTimetable => source != TimetableSource.none;
+}
+
+/// Order of the Lite app's lists: metro first, then numbers by value (`2` before `15`), then
+/// the other names in natural order (`N3` before `N25`).
+int compareLines(LineInfo a, LineInfo b) {
+  final metro = (b.mode == TransitMode.metro ? 1 : 0) - (a.mode == TransitMode.metro ? 1 : 0);
+  return metro != 0 ? metro : compareLineIds(a.id, b.id);
+}
+
+final _chunks = RegExp(r'\d+|\D+');
+
+int compareLineIds(String a, String b) {
+  final x = _chunks.allMatches(a).map((m) => m[0]!).toList();
+  final y = _chunks.allMatches(b).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final nx = int.tryParse(x[i]);
+    final ny = int.tryParse(y[i]);
+    final c = nx != null && ny != null
+        ? nx.compareTo(ny)
+        : nx != null
+        ? -1 // numbers before letters
+        : ny != null
+        ? 1
+        : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}
+
 class ServiceDay {
   const ServiceDay({
     required this.date,
@@ -46,6 +88,7 @@ class ServiceDay {
     required this.metroStations,
     this.placeLines = const {},
     this.lineModes = const {},
+    this.lines = const [],
     required this.buildTime,
     this.feedVersion,
     this.feedAttribution,
@@ -67,6 +110,9 @@ class ServiceDay {
   /// Mode of each line running today (badge colours of surface lines).
   final Map<String, TransitMode> lineModes;
 
+  /// Lines of the lines list, in its order ([compareLines]).
+  final List<LineInfo> lines;
+
   /// GTFS release (`426`), when a dataset was loaded.
   final String? feedVersion;
 
@@ -80,7 +126,24 @@ class ServiceDay {
   final Duration buildTime;
 
   bool get gtfsLoaded => feedVersion != null;
+
+  /// The line, unless it is hidden today.
+  LineInfo? line(String id) {
+    for (final line in lines) {
+      if (line.id == id) return line;
+    }
+    return null;
+  }
 }
+
+final _routesOfDay = Expando<Map<String, LineRoutes>>('line routes');
+
+/// Routes, stops and headway of [lineId] on [day], read from its trips when first asked and kept
+/// with the day (one line at a time is shown, so they are not computed for every line).
+LineRoutes lineRoutesOf(ServiceDay day, String lineId) => (_routesOfDay[day] ??= {}).putIfAbsent(
+  lineId,
+  () => LineRoutes.fromTrips(lineId, day.schedule.trips, day.engine.places),
+);
 
 Map<String, dynamic> _json(String text) => jsonDecode(text) as Map<String, dynamic>;
 
@@ -139,6 +202,22 @@ ServiceDay buildServiceDay(DayRequest request) {
     }
   }
 
+  // The lines list: every line with a timetable today, and the lines the feed lists without
+  // one (ADR 0006 hides only the lines missing from a valid feed).
+  final syntheticModes = {for (final l in surface.lines.values) canonicalLineId(l.id): l.mode};
+  final lines = [
+    for (final MapEntry(key: id, value: source) in schedule.sources.entries)
+      if (source != TimetableSource.none || dataset?.route(id) != null)
+        LineInfo(
+          id: id,
+          source: source,
+          mode:
+              lineModes[id] ??
+              dataset?.route(id)?.mode ??
+              (metro.lines.containsKey(id) ? TransitMode.metro : syntheticModes[id] ?? TransitMode.bus),
+        ),
+  ]..sort(compareLines);
+
   return ServiceDay(
     date: request.date,
     schedule: schedule,
@@ -154,6 +233,7 @@ ServiceDay buildServiceDay(DayRequest request) {
     ],
     placeLines: placeLines,
     lineModes: lineModes,
+    lines: lines,
     metroStations: [
       for (final station in metro.stations.values)
         if (places[station.id] case final place? when station.lines.any(drawnIds.contains))
