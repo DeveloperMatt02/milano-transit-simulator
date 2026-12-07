@@ -182,7 +182,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     // On wide screens the status panel and the line's chip sit at the top left, over the map
     // (on phones [_covered] already keeps the top clear): a whole line must fit below them.
     final panel = _mapSize.width >= sidePanelMinWidth ? const EdgeInsets.only(top: 250) : EdgeInsets.zero;
-    unawaited(map.fitBounds(bounds, padding: _covered(details: true) + panel + const EdgeInsets.all(32)));
+    final padding = fitPadding(_covered(details: true) + panel + const EdgeInsets.all(32), _mapSize);
+    unawaited(map.fitBounds(bounds, padding: padding));
   }
 
   /// Every frame: advance the clock, follow the service date, push the positions.

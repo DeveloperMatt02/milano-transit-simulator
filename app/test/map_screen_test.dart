@@ -439,6 +439,32 @@ void main() {
       expect(find.byType(LineDetails), findsOneWidget);
     });
 
+    testWidgets('a metro line: the others fade, its stations listed, named once in the notice', (tester) async {
+      final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
+      final map = await phone(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(gtfs, GtfsOrigin.cache));
+      container(tester).read(shownLineProvider.notifier).show('M1');
+      await settle(tester);
+      expect({for (final f in features(map.networks.last)) prop(f, 'l'): prop(f, 'o')}, {'M1': 1.0});
+      expect(find.text(en.panelStationsList), findsOneWidget);
+      expect(find.text(en.noticeLineEstimated), findsOneWidget);
+      expect(
+        find.text('Estimated times on M1: the official timetable does not cover this line today.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a phone held sideways with time travel open: the fit still leaves room', (tester) async {
+      tester.view.physicalSize = const Size(892, 412);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), simulation: true);
+      container(tester).read(shownLineProvider.notifier).show('90');
+      await settle(tester);
+      final (_, padding) = map.fits.single;
+      expect(412 - padding.vertical, greaterThanOrEqualTo(120));
+      expect(892 - padding.horizontal, greaterThanOrEqualTo(120));
+    });
+
     testWidgets('a tap on a stop of the shown line opens its board', (tester) async {
       final map = await phone(tester);
       container(tester).read(shownLineProvider.notifier).show('90');

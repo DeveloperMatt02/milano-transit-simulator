@@ -1,4 +1,5 @@
-/// Camera arithmetic for following a vehicle under the panels (pure Dart, unit-tested).
+/// Camera arithmetic for following a vehicle and fitting a line under the panels (pure Dart,
+/// unit-tested).
 library;
 
 import 'dart:math' as math;
@@ -34,3 +35,17 @@ GeoBounds uncovered(GeoBounds bounds, Size size, EdgeInsets covered) {
 /// Offset of the centre of the uncovered area from the centre of the map view.
 Offset uncoveredCentreOffset(EdgeInsets covered) =>
     Offset((covered.left - covered.right) / 2, (covered.top - covered.bottom) / 2);
+
+/// [padding] shrunk, keeping its proportions, so that at least [minFree] logical pixels of a
+/// view of [size] stay free in each direction: on a short window or a phone held sideways the
+/// panels can cover more than the whole height, and a camera fit needs room to fit into.
+EdgeInsets fitPadding(EdgeInsets padding, Size size, {double minFree = 120}) {
+  double scale(double covered, double extent) {
+    final room = math.max(0.0, extent - minFree);
+    return covered <= room || covered == 0 ? 1 : room / covered;
+  }
+
+  final h = scale(padding.horizontal, size.width);
+  final v = scale(padding.vertical, size.height);
+  return EdgeInsets.fromLTRB(padding.left * h, padding.top * v, padding.right * h, padding.bottom * v);
+}

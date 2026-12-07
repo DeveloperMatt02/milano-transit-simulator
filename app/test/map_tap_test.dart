@@ -38,5 +38,15 @@ void main() {
       expect(uncoveredCentreOffset(const EdgeInsets.only(top: 80, bottom: 400)), const Offset(0, -160));
       expect(uncoveredCentreOffset(const EdgeInsets.only(right: 404)), const Offset(-202, 0));
     });
+
+    test('fit padding leaves room to fit into', () {
+      const panels = EdgeInsets.fromLTRB(32, 282, 436, 312); // phone sideways, time travel open
+      expect(fitPadding(panels, const Size(1280, 800)), panels); // fits as it is
+      final shrunk = fitPadding(panels, const Size(892, 412));
+      expect(shrunk.vertical, closeTo(412 - 120, 1e-9));
+      expect(shrunk.top / shrunk.bottom, closeTo(282 / 312, 1e-9));
+      expect(shrunk.horizontal, 468); // 892 - 468 leaves more than 120
+      expect(fitPadding(EdgeInsets.zero, const Size(100, 100)), EdgeInsets.zero);
+    });
   });
 }
