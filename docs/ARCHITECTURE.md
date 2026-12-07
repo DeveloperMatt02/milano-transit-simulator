@@ -235,7 +235,7 @@ graph LR
 * **Data.** The synthetic timetable ships with the app: `tool/sync_synthetic_data.dart` copies `js/data/*.js` as JSON assets, and CI fails when the copies are stale. The GTFS datasets are downloaded from the site at start-up. On Android and iOS the last dataset that parsed is saved in the support directory and used when the network fails; on the web the browser's HTTP cache applies. `meta.json` is read before and after the other three files, so one load never mixes two builds. Without any dataset every line uses the estimated timetable, with the app-wide notice of ADR 0006.
 * **Service day.** `buildServiceDay` parses the files, composes the day line by line (ADR 0006), builds the engine indexes and the metro geometry, using the coordinates the engine uses so vehicles stay on the drawn lines. On Android and iOS it runs in a background isolate, which addresses F3 review L3; the result returns without a copy. The web has no isolates, so there it runs on the main thread. It runs at start-up and when the service date changes.
 * **State (Riverpod 3).** Providers hold the files, the GTFS load, the clock, the service date (a `CivilDate`, so time travel can change the date: F3 review L7) and one service day per date. Vehicle positions are not provider state: a `Ticker` advances the clock every frame and pushes the positions straight to the map. The widgets that show the time rebuild about four times a second, like the Lite app's 250 ms UI refresh.
-* **Map.** The app sees the map through `TransitMapController` (`showNetwork`, `setVehicles`). The maplibre_gl 0.27 adapter is the only file that imports the library, and widget tests use a fake. `VehicleFeed` applies ADR 0005 in plain Dart:
+* **Map.** The app sees the map through `TransitMapController` (`showNetwork`, `setVehicles`, `showLine`, `focus`, `fitBounds`, `markPlace`). The maplibre_gl 0.27 adapter is the only file that imports the library, and widget tests use a fake. `VehicleFeed` applies ADR 0005 in plain Dart:
   - viewport culling with a 20 % margin, only above 500 vehicles: the visible area is known when the camera stops, so below that every vehicle is pushed and none goes missing during a drag;
   - at most 500 points, thinned evenly;
   - one update in flight;
@@ -266,13 +266,34 @@ graph LR
   The day is a date, by the author's decision, because the official timetable is by date: Today, Tomorrow, Next Saturday, Next Sunday or holiday, or a calendar (a week back, 60 days ahead). Dates outside the feed get the estimated timetable and its notice. `SimControlsNotifier` drives `SimulationClock` and `serviceDateProvider`, which addresses F3 review L7; back to real time restores Milan's time and today's service date.
 * **Search.** The search button in the status panel looks up every station and stop with a trip on the service date: metro stations and, from the GTFS feed, surface stops (`placeLines`, computed with the day).
   - Matching ignores case, accents and punctuation; every word of the query must start a word of the name. Metro stations come first, then names that start with the query.
-  - A result opens its departure board; the board works for any place, with badges of the lines that serve it. The camera moves there (zoom 15, in the area the details leave free), and a ring marks the place, because the map does not draw surface stops yet.
+  - A result opens its departure board; the board works for any place, with badges of the lines that serve it. The camera moves there (zoom 15, in the area the details leave free), and a ring marks the place, because the map draws surface stops only for the line shown.
 * **Settings.** The settings button in the status panel opens a page.
   - Visual style (Automatic, Noorda light, Noorda dark) and language (device, Italiano, English), as in the Lite app. The choices are saved with `shared_preferences` under the Lite app's keys and values (`mts.theme`, `mts.lang`), through the small `Preferences` interface, which tests replace with an in-memory store.
   - They are read before the first frame, so the saved theme shows at once; `?lang=` still wins over the saved language.
   - An "About" section carries the brand commitments of PRODUCT.md: simulated positions, not live; independent project, not affiliated with ATM S.p.A.; the GTFS release and the attribution from the dataset's `meta.json`; the source of the estimated times; the base map attribution; the source code; the licences page, bundled fonts included.
   - The Lite app's interface sounds are not ported.
-* **Routes (go_router 18.1.4, ADR 0001).** The map is at `/` and the settings at `/settings`. On the web the routes live in the hash (`#/settings`, Flutter's default URL strategy), so GitHub Pages needs no rewrite and the page's own query is never touched by navigation. That query keeps the Lite app's links working: `?lang=it|en`, and `?simulation` (or `#simulation`), which opens the app with real time off. Unknown locations redirect to the map. The real-time switch is always visible, by the author's decision, where the Lite app shows it only with `?simulation`.
+* **Lines.** The lines button in the status panel opens the lines list at `/lines`, the Lite app's lines tab in one list:
+  - metro first, then the other lines with numbers by value (`2` before `15`) and the rest in natural order (`N3` before `N25`);
+  - filters by kind (all, metro, tram, trolleybus, bus) and a search on the line number;
+  - for each line its kind, the vehicles running at the time the map shows, and in service or not running;
+  - "estimated times" on a line past its coverage under a valid feed, and the app-wide notice when the feed is not valid (ADR 0006).
+
+  `ServiceDay.lines` comes from the day's sources: lines missing from a valid feed are hidden, and a line the feed lists with no timetable on the date is listed as such. Choosing a line draws it on the map, fits the camera to it and opens its details:
+  - vehicles running and current frequency, termini, and the stops of its main direction (each opens its board);
+  - the ADR 0006 notice when it is estimated.
+
+  `LineRoutes` in `transit_core` reads all of this from the day's trips, because a GTFS line has no paths or service levels:
+  - the distinct stop sequences, split into two directions by their ends;
+  - the major ones, with at least 15 % of their direction's trips, which leaves out short turns and depot runs. Real release 426 has 12 for M1 and 17 for M2;
+  - the stops of the main direction, its branches included;
+  - the frequency, from the passes at a stop halfway along the busiest sequence: trips in the same direction only, all branches counted, and none when passes are more than two hours apart.
+
+  The line is drawn stop to stop, as in the Lite app; routes along the streets (GTFS shapes) are F6. The metro network fades, and the line's stops can be tapped like metro stations.
+
+  The line shown on the map (`shownLineProvider`) is kept apart from the details: a stop's board can be open while the line stays. A chip under the status panel reopens the line's details or hides it, and so does back once the details are closed. The map shows the metro's vehicles, those of the line shown, and the tracked one even after its line is hidden. Showing every surface vehicle at once is a one-line change, left to the author.
+
+  The line survives a theme change and a new date; a date whose feed hides it clears it.
+* **Routes (go_router 18.1.4, ADR 0001).** The map is at `/`, the lines list at `/lines` and the settings at `/settings`. On the web the routes live in the hash (`#/settings`, Flutter's default URL strategy), so GitHub Pages needs no rewrite and the page's own query is never touched by navigation. That query keeps the Lite app's links working: `?lang=it|en`, and `?simulation` (or `#simulation`), which opens the app with real time off. Unknown locations redirect to the map. The real-time switch is always visible, by the author's decision, where the Lite app shows it only with `?simulation`.
 * **Diagnostics.** Tapping the status panel shows the build time of the day and the map update figures, for measuring on a phone.
-* **Notices (ADR 0006).** The status panel shows the official timetable with its release, the app-wide notice when the feed is not valid, and the names of the metro lines with estimated times under a valid feed. Lines missing from a valid feed are neither drawn nor animated.
-* **So far:** metro lines, stations and vehicles; Noorda light and dark; Italian and English; station details with the departure board; vehicle tracking; time travel; search, surface stops included; settings and about. Accessibility follows; surface lines on the map come with the lines list. The diagnostics line stays in English.
+* **Notices (ADR 0006).** The status panel shows the official timetable with its release, the app-wide notice when the feed is not valid, and the names of the lines on the map with estimated times under a valid feed: the metro's and the line shown. Lines missing from a valid feed are neither listed, nor drawn, nor animated.
+* **So far:** metro lines, stations and vehicles; Noorda light and dark; Italian and English; station details with the departure board; vehicle tracking; time travel; search, surface stops included; settings and about; the lines list with line details, and the line shown on the map with its stops and vehicles. Accessibility follows. The diagnostics line stays in English.
