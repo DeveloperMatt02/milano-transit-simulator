@@ -113,7 +113,7 @@ M1 must be fixed before F5 puts both apps on one origin. L1, L2, L3 (docs and bu
 
 ## 7. Dispositions
 
-After reading the review, Matteo asked for M1 and the low findings to be fixed ("Sì, correggi", 2026-12-08). The session that wrote this review also wrote the fixes, so **nobody independent has reviewed them**. Sections 1 to 6 stay as they were written. M2 and the nits were not part of the request and remain open. All the fixes are in commit `e9388c9`.
+After reading the review, Matteo asked for M1 and the low findings to be fixed ("Sì, correggi", 2026-12-08). The session that wrote this review also wrote the fixes, so **nobody independent has reviewed them**. Sections 1 to 6 stay as they were written. All the fixes are in commit `e9388c9`. M2 was not part of that request; Matteo decided it afterwards (last row). The nits remain open.
 
 | Finding | Disposition | Test |
 | --- | --- | --- |
@@ -124,6 +124,7 @@ After reading the review, Matteo asked for M1 and the low findings to be fixed (
 | L4 | **Recorded** as an open point for Matteo to port the statistics or drop them, due before F4 closes. | None |
 | L5 | **Replaced, as a placeholder.** The web favicon and PWA icons, the Android launcher icons and the iOS icons now use the Lite app's favicon mark: white MI on #E2231A, redrawn at each of the template's sizes. The iOS icons and the maskable web icons fill the whole square, because the system crops them. Android 8 and later also gets an adaptive icon. The manifest colours and a `theme-color` meta use the Lite app's white. A ROADMAP open point keeps the choice of a final mark for Matteo. | None. The Android resources are compiled only by CI's APK job. |
 | L6 | **Recorded.** CanvasKit from `www.gstatic.com`, the fallback fonts from `fonts.gstatic.com` and `--no-web-resources-cdn` were added to the unpkg open point. The build flags were not changed. | None |
+| M2 | **Fixed by Matteo's choice** ("Ora attuale"), in the commit that adds this row. The switch now reads "Current time" / "Ora attuale"; the ARB key stays `headerRealtime`, after the Lite app's `header.realtime`. The decision is in the ROADMAP decisions log. The Lite app keeps "Tempo reale", which it shows only with `?simulation`. | The eight goldens that show the switch were regenerated. In each one the only pixels that differ fall in an area of about 80 × 11 px where the label is. |
 
 Checks after the fixes, run locally in `app/`:
 - the synthetic assets are in sync, formatting is clean and `flutter analyze` finds no issues;

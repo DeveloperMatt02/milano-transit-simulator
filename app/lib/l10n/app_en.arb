@@ -28,9 +28,9 @@
   "@headerViewSurfaceTitle": {
     "description": "Lite app: header.view.surfaceTitle"
   },
-  "headerRealtime": "Real time",
+  "headerRealtime": "Current time",
   "@headerRealtime": {
-    "description": "Lite app: header.realtime"
+    "description": "Lite app: header.realtime (\"Real time\"), renamed by the author: next to \"Simulated positions, not live\" it read as live data (F4 review M2)"
   },
   "headerPlayPause": "Play / Pause",
   "@headerPlayPause": {
