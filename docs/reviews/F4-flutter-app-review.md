@@ -2,7 +2,7 @@
 
 **Scope:** branch `f4-flutter-app` from its merge-base with `origin/f3-dart-core` (`7b41c41`) to `f5cc496`: 49 commits, mostly `app/` (the Flutter app, its tests, the `app.yml` workflow) plus the F4 changes to `packages/transit_core` (ADR 0006 rule, `LineRoutes`, `decodeJsData`, the manual-clock cap, formatting), `scripts/build_gtfs.py` (`all_routes`) and the docs.
 **Date:** 2026-12-08
-**Method:** every Dart file under `app/lib` and every library change in `packages/transit_core` read in full; the builder and its Python test, the workflow, the test support code (`FakeMap`, fonts, fixtures), the manifests and the docs read for the claims they make. The Gemini review's dispositions were checked against the code at `f5cc496` for the fixes listed under §4; its findings are not reported again unless a fix is incomplete. Every suite run locally (Flutter 3.47.7 / Dart 3.13, Node, Python 3) and the CI runs checked. Suspicions were settled with probes rather than by reading alone: a temporary widget test counting service-day builds (deleted afterwards), a timing script for `LineRoutes`, a release web build in a scratch folder (the `app/build/web` folder of the earlier session was left alone), and the sources of the pinned plugins in the pub cache (`maplibre_gl` 0.27.1, `shared_preferences_web` 2.4.3). Not done: tests were not mutation-checked, nothing ran on a phone, and no real GTFS feed was available locally (the 7 real-feed tests are skipped here; CI runs them).
+**Method:** every Dart file under `app/lib` and every library change in `packages/transit_core` read in full; the builder and its Python test, the workflow, the test support code (`FakeMap`, fonts, fixtures), the manifests and the docs read for the claims they make. The test files themselves were sampled, not read one by one. The Gemini review's dispositions table and the bodies of its findings #1, #2, #9, #11 and #19 were checked against the code at `f5cc496` (§4), and the accessibility audit's findings and follow-up table were read; neither review's findings are reported again unless a fix is incomplete. Every suite run locally (Flutter 3.47.7 / Dart 3.13, Node, Python 3) and the CI runs checked. Suspicions were settled with probes rather than by reading alone: a temporary widget test counting service-day builds (deleted afterwards), a timing script for `LineRoutes`, a release web build in a scratch folder (the `app/build/web` folder of the earlier session was left alone), and the sources of the pinned plugins in the pub cache (`maplibre_gl` 0.27.1, `shared_preferences_web` 2.4.3). Not done: tests were not mutation-checked, nothing ran on a phone, and no real GTFS feed was available locally (the 7 real-feed tests are skipped here; CI runs them).
 
 **Independence.** This review was written by a separate session, started after the implementation, which did not write or fix any F4 code. It is the same model family as the implementing sessions, so it is independent of their reasoning but not of their model. Statements about behaviour in Chrome or on the web build below come from `STATO_transit.md` unless the method above says they were checked here.
 
@@ -19,7 +19,7 @@
 | `dart analyze --fatal-warnings` (core) | no issues |
 | `dart test` (core) | 155 pass, 7 skipped (real feed, need `GTFS_DIR`) |
 | `dart test -p node test/js_numbers_test.dart` | 2 / 2 pass |
-| `dart run benchmark/engine_benchmark.dart --check` | budgets met. Metro ×20 (59,160 trips): `activeVehicles` p95 0.99 ms (budget 6), `departures` p95 1.67 ms (budget 2). Index build 1,156 ms for metro ×20 and 263 ms for the whole synthetic network on this desktop (no budget, see L3) |
+| `dart run benchmark/engine_benchmark.dart --check` | budgets met. Metro ×20 (59,160 trips): `activeVehicles` p95 0.99 ms (budget 6), `departures` p95 1.67 ms (budget 2; a second run without `--check` on this busy machine gave 2.23 ms, so the margin is thin here, while CI passes). Index build 1,156 ms for metro ×20 and 263 ms for the whole synthetic network (no budget, see L3). The F3 base `7b41c41`, run on the same machine from a `git archive` copy, gives 1,155 ms and 280 ms: the gap with F3's 654 ms is the machine, not F4 |
 | `npm test` | 45 / 45 pass |
 | `python -m unittest discover -s tests/python` | 48 run, OK, 1 skipped (real feed) |
 | `flutter build web --release` (into a scratch folder) | builds, 43 MB |
@@ -29,7 +29,7 @@
 
 F4 asks for map layers, themes, IT/EN, bottom sheets, departure boards, vehicle tracking, time travel, search, settings and accessibility, with unit, widget and golden tests. All of these are in the app, behind clean seams: `transit_core` computes, the app shows (PRODUCT principle 3); the map sits behind `TransitMapController` with one adapter file importing `maplibre_gl` (ADR 0005); ADR 0005's culling, 500-point cap, one update in flight and adaptive cadence are in `VehicleFeed`, unit-tested. The F3 carry-overs: L4 is done (the core's format check is blocking and passes), L7 is done (time travel by date through `SimControlsNotifier` and `serviceDateProvider`), L3 is only partly done (L3 below).
 
-Parity with the Lite app was checked on its texts: each of the 105 messages of `js/i18n.js` has an ARB counterpart, and of the 44 ARB messages the app never uses, all belong to Lite features replaced by a recorded decision (two views, day type, tabs, Fiord, sounds) except one: the network statistics (L4).
+Parity with the Lite app was checked on its texts: each of the 105 messages of `js/i18n.js` has an ARB counterpart, and of the 44 ARB messages (out of 142) the app never uses, all belong to Lite features replaced by a recorded decision (two views, day type, tabs, Fiord) or still listed as an open point (interface sounds), except one: the network statistics (L4).
 
 The phase is not verified where it matters most for the product: nothing has run on the OnePlus Nord 4, iOS has never compiled, and ADR 0001's web criterion has never been measured (§5).
 
@@ -53,7 +53,7 @@ The status panel shows "Simulated positions, not live" and, on the next line, a 
 
 ### L1 · A fresh dataset that cannot be used hides a good saved copy (Android, iOS)
 
-The Gemini #1 fix makes `buildServiceDay` fall back to estimated times when the GTFS files do not parse or compose (`app/lib/src/sim/service_day.dart:162-195`). On Android and iOS a good saved copy may exist, but `GtfsRepository.load()` returns only the fresh download when the published build differs (`app/lib/src/data/gtfs_repository.dart:81-96`), so the copy is never tried. Scenario: a broken build is published; every phone that downloads it shows estimated times for every line, on every start, for as long as that build stays published, while the previous good build sits in the cache. Fix: let `GtfsLoad` carry the saved copy too, and build the day from it when the fresh files give a `gtfsError`. Low because the Pages deploy is gated on the pipeline's tests.
+The Gemini #1 fix makes `buildServiceDay` fall back to estimated times when the GTFS files do not parse or compose (`app/lib/src/sim/service_day.dart:162-195`). On Android and iOS a good saved copy may exist, but `GtfsRepository.load()` returns only the fresh download when the published build differs (`app/lib/src/data/gtfs_repository.dart:81-96`), so the copy is never tried. Scenario: a broken build is published; every phone that downloads it shows estimated times for every line, on every start, for as long as that build stays published, while the previous good build sits in the cache. Fix: let `GtfsLoad` carry the saved copy too, and build the day from it when the fresh files give a `gtfsError`. Low because no such build has been seen; note that the Pages deploy is gated on the Python pipeline's tests, not on the Dart composer, so nothing stops one from being published.
 
 ### L2 · The cache swap is not crash-safe
 
@@ -61,7 +61,7 @@ The Gemini #1 fix makes `buildServiceDay` fall back to estimated times when the 
 
 ### L3 · F3 review L3 only partly closed
 
-F3 asked for three things: the engine built off the UI thread, a measurement on the OnePlus Nord 4, and a budget for the index build in the benchmark. The first is done on Android and iOS (`compute`, tested in `service_day_test.dart:166`). There is no budget in `engine_benchmark.dart` (lines 22-24 hold only the query budgets), no phone measurement, and on the web the build runs on the main thread at start-up and at every date change. This desktop measured 263 ms for the whole synthetic network and 1,156 ms for metro ×20; F3 measured 116-156 ms for a real GTFS day. On a phone's browser that is likely a visible freeze each time a date is picked. ARCHITECTURE §12 (line 236) says the isolate "addresses F3 review L3": it should say "partly", and the budget should be added when the phone numbers exist.
+F3 asked for three things: the engine built off the UI thread, a measurement on the OnePlus Nord 4, and a budget for the index build in the benchmark. The first is done on Android and iOS (`compute`, tested in `service_day_test.dart:166`). There is no budget in `engine_benchmark.dart` (lines 22-24 hold only the query budgets), no phone measurement, and on the web the build runs on the main thread at start-up and at every date change. This desktop measured 263 ms for the whole synthetic network and 1,156 ms for metro ×20 (the same as the F3 base on this machine); F3 measured 116-156 ms for a real GTFS day. On a phone's browser that is likely a visible freeze each time a date is picked. ARCHITECTURE §12 (line 236) says the isolate "addresses F3 review L3": it should say "partly", and the budget should be added when the phone numbers exist.
 
 ### L4 · The Lite app's network statistics are not ported, and no decision says so
 
@@ -83,14 +83,14 @@ The roadmap's open point covers maplibre-gl-js from unpkg without SRI. The relea
 
 ## 4. Checked and found sound
 
-Only what this review probed or traced end to end:
+What this review probed, traced in the code or checked in a plugin's source:
 - **Background build.** The isolate path is exercised by `service_day_test.dart:166` (same trips and vehicles as the synchronous build), so the result of `buildServiceDay` is sendable.
 - **One build per date.** A temporary widget test counted builder calls: one per date at start-up, at the 03:00 rollover and after a time-travel date change. The frame loop reading the new date before the status panel subscribes does not cause a second build.
 - **`LineRoutes` cost.** 0.9-7.8 ms per line (M1 the dearest) on a synthetic weekday of 25,657 trips, cached per day: fine on the UI thread.
 - **Taps and padding on Android.** In `maplibre_gl` 0.27.1, `onMapClick` reports `toScreenLocation` pixels (physical) and `queryRenderedFeatures` takes the rectangle as is, so the app's 48 dp × device pixel ratio is right; camera padding is converted with `Convert.toPixels(density)`. No app layer is interactive, so the plugin always sends `map#onMapClick`.
 - **ADR 0006 in the core and the builder.** `isValidOn`, `covers` (feed-wide start, per-route end), the hide rule for lines missing from a feed that lists all routes, and `all_routes` in `build_gtfs.py` (with its Python test) implement points 1-4. In the app the notices appear in the status panel (metro, shown line, close-up and tracked lines), station boards, vehicle and line details and the lines list.
-- **Gemini fixes re-read in the code:** #2 (one save per build, queued), #4 (headway inside the stretch of service), #5 (picker range), #8 (slider end at 02:59:30), #12 (query per request and per build), #13 (dark `onPrimary`), #14 (manual step capped at 1 s), #15 (picks by identity), #16 (keyed scroll views) are correct; #1 is correct but incomplete on mobile (L1).
-- **Interface copy.** No em or en dashes, middle dots or ellipses in the ARB files, the web files or the Dart string literals (N2 is a rendering overflow, not copy).
+- **Gemini fixes, read in the code against the dispositions table:** #2 (one save per build, queued), #4 (headway inside the stretch of service), #5 (picker range), #8 (slider end at 02:59:30), #12 (query per request and per build), #13 (dark `onPrimary`), #14 (manual step capped at 1 s), #15 (picks by identity), #16 (keyed scroll views) are correct; #1 is correct but incomplete on mobile (L1).
+- **Interface copy.** No em or en dashes, middle dots, ellipses (`…` or `...`), spaced hyphens or arrows in the ARB messages, the web files or the Dart string literals (N2 is a rendering overflow, not copy).
 - **Android release permissions.** `INTERNET` is in the main manifest, so the release APK can download the datasets and the tiles.
 
 ## 5. Not verified
@@ -103,7 +103,7 @@ Only what this review probed or traced end to end:
 
 ## 6. Verdict
 
-F4 delivers the roadmap's feature list with a clear structure and a thorough test suite, and every suite is green locally and in CI. No finding blocks the phase as code. It should not be called closed until the phone has run it, and these are decisions for Matteo:
+F4 delivers the roadmap's feature list with a clear structure and a broad test suite (158 app tests, 155 core tests), and every suite is green locally and in CI. No finding blocks the phase as code. It should not be called closed until the phone has run it, and these are decisions for Matteo:
 - **M2:** the wording of the "Real time" switch.
 - **L4:** port the network statistics or record that they are dropped.
 - **Open points dated "before F4 closes":** the interface sounds, and the offline start (Gemini #11).
