@@ -96,7 +96,7 @@ Not on hand: TalkBack on the phone, VoiceOver (iOS is not built yet) and a real 
   - **Category:** Accessibility.
   - **Impact:** the colour pair is 4.93:1, but the thin strokes render lighter. Flutter's guideline measures 3.77:1 on the rendered text, under the 4.5:1 that small text needs.
   - **Guideline:** WCAG 1.4.3 Contrast (Minimum).
-  - **Recommendation:** use `fg2` for these labels.
+  - **Recommendation:** use `fg2` for these labels, and for the other small monospaced figures in `fg3` (the board's arrival time, the vehicle's next-stop time).
   - **Suggested command:** `/impeccable polish`.
 - **[P2] Estimated times are read as "tilde"**
   - **Location:** `app/lib/src/ui/departure_board.dart`; `app/lib/src/ui/detail_sheet.dart` (terminus arrival, next stop, upcoming stops).
@@ -181,3 +181,32 @@ The tap-target and label guidelines pass on every screen, in all nine size and t
 ## Checked and not an issue
 
 - **Language of the web page.** Flutter's `Localizations` passes the app's locale to the engine (`setApplicationLocale`), and the web engine writes it to `<html lang>`. So the page language follows the language chosen in the app, not the browser's.
+
+## Follow-up (same day)
+
+Fixed on `f4-flutter-app` after the audit, each with tests in `app/test/accessibility_test.dart` (and `theme_test.dart` for the focus ring):
+
+| Finding | Fix | Commit |
+| --- | --- | --- |
+| AI-looking punctuation | Space, commas or layout; English notices use 2024-25 like the Italian ones | `16480dc` |
+| Panels overlap | One column on phones, side by side on a phone held sideways, each scrolling; the camera measures the panels | `b27f587` |
+| Clock breaks mid-number | One line, shrinking to fit | `b27f587` |
+| Date chips clipped | Labels shrink to fit (a chip is one line high in Material) | `b27f587` |
+| Reduce Motion ignored | The camera jumps (`moveCamera`) | `f1bebf1` |
+| Vehicles only on the map | Vehicles list in the line details | `050ac26` |
+| "~" read as "tilde" | `spokenEstimate`: "about 4 min" | `050ac26` |
+| Details focus and Escape | Focus moves into the details; Escape closes them | `050ac26` |
+| Unlabelled tap on the panel | Out of semantics | `050ac26` |
+| "03:00" contrast | `fg2`, out of semantics; the same for the other small monospaced figures | `050ac26` |
+| Duplicate announcements | Decorative copies out of semantics | `050ac26` |
+
+Found while testing the fixes, and fixed in the same commits:
+- board rows and the shown line's chip overflowed at 200% text;
+- the keyboard focus was a faint grey layer. It is now a 2 px ring in the focus blue, as on the Lite app (`a7f86fa`).
+
+The step also added a message in place of the map when the browser has no WebGL (`a7f86fa`).
+
+Left:
+- **Material controls on iOS.** This is PRODUCT.md principle 5, the author's decision, and iOS is not built yet.
+- **Type sizes.** They stay as they are until DESIGN.md exists.
+- **Untried.** TalkBack on the phone and VoiceOver.

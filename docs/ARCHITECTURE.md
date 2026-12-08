@@ -281,7 +281,9 @@ graph LR
   - "estimated times" on a line past its coverage under a valid feed, and the app-wide notice when the feed is not valid (ADR 0006).
 
   `ServiceDay.lines` comes from the day's sources: lines missing from a valid feed are hidden, and a line the feed lists with no timetable on the date is listed as such. Choosing a line draws it on the map, fits the camera to it and opens its details:
-  - vehicles running and current frequency, termini, and the stops of its main direction (each opens its board);
+  - vehicles running and current frequency, termini;
+  - the vehicles running, each opening and following its vehicle (the Lite app's vehicles tab, and the way to a vehicle for keyboards and screen readers, which cannot use the map);
+  - the stops of its main direction (each opens its board);
   - the ADR 0006 notice when it is estimated.
 
   `LineRoutes` in `transit_core` reads all of this from the day's trips, because a GTFS line has no paths or service levels:
@@ -298,4 +300,13 @@ graph LR
 * **Routes (go_router 18.1.4, ADR 0001).** The map is at `/`, the lines list at `/lines` and the settings at `/settings`. On the web the routes live in the hash (`#/settings`, Flutter's default URL strategy), so GitHub Pages needs no rewrite and the page's own query is never touched by navigation. That query keeps the Lite app's links working: `?lang=it|en`, and `?simulation` (or `#simulation`), which opens the app with real time off. Unknown locations redirect to the map. The real-time switch is always visible, by the author's decision, where the Lite app shows it only with `?simulation`.
 * **Diagnostics.** Tapping the status panel shows the build time of the day and the map update figures, for measuring on a phone.
 * **Notices (ADR 0006).** The status panel shows the official timetable with its release, the app-wide notice when the feed is not valid, and the names of the lines on the map with estimated times under a valid feed: the metro's, the line shown, and those of the surface vehicles drawn because the view is close. Lines missing from a valid feed are neither listed, nor drawn, nor animated.
-* **So far:** metro lines, stations and vehicles; Noorda light and dark; Italian and English; station details with the departure board; vehicle tracking; time travel; search, surface stops included; settings and about; the lines list with line details, and the line shown on the map with its stops and vehicles; every surface vehicle close up. Accessibility follows. The diagnostics line stays in English.
+* **Accessibility.** The audit and its findings are in [docs/reviews/F4-accessibility-audit.md](reviews/F4-accessibility-audit.md); `app/test/accessibility_test.dart` keeps them.
+  - The status panel and the time travel bar never overlap. On a phone they stand in one column: the panel up to half the height, the bar below, each scrolling when large text makes it taller. On a phone held sideways (at least 720 × less than 560 dp) they stand side by side. The camera measures the panels instead of assuming their size.
+  - Text scales with the system up to 200%: the clock and over-wide chips shrink to fit rather than break or fade; board rows and the line chip wrap.
+  - Screen readers: estimated times are spoken as "about 4 min" (`spokenEstimate`), not "tilde"; the map has a label naming where else lines, stops and vehicles are; decorative copies (the slider's "03:00", line badges beside "Line 90") are left out; the status panel's diagnostics tap is not offered. Flutter sets the web page's `lang` from the app's language.
+  - Keyboard: the details take the focus when they open, and Escape closes them; icon buttons and chips get a 2 px ring in the focus blue (`chipFocusRing`), the rest a stronger focus tint, as the Lite app's `:focus-visible` outline.
+  - Reduced motion (Remove animations, Reduce Motion, `prefers-reduced-motion`): the camera jumps instead of flying.
+  - Without WebGL (web only, checked once at start) a message replaces the map; Flutter falls back to drawing on the CPU, and lines, boards and search keep working.
+  - Interface copy: no ellipses, middle dots or dashes as separators (author's request, 2026-12-08). Space, commas or layout instead.
+  - Tests check Flutter's tap-target (48 dp, 44 pt), label and text-contrast guidelines on every screen, in both themes and languages, at three window sizes and text up to 200%. Contrast is measured with the test font, whose solid glyphs give the colours the app sets.
+* **So far:** metro lines, stations and vehicles; Noorda light and dark; Italian and English; station details with the departure board; vehicle tracking; time travel; search, surface stops included; settings and about; the lines list with line details, and the line shown on the map with its stops and vehicles; every surface vehicle close up; accessibility. The diagnostics line stays in English.
