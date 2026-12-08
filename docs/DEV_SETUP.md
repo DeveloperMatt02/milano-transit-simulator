@@ -96,5 +96,5 @@ This writes `.claude/skills/impeccable/`, `.claude/agents/impeccable-*.md` and t
 
 ## iOS without a Mac
 
-- CI builds the iOS app on a GitHub-hosted macOS runner (unsigned `.app`/`.ipa` as an artifact) to keep the code compiling for iOS.
+- The iOS app has never been compiled: `app.yml` has no iOS job yet. The plan is a job on a GitHub-hosted macOS runner that builds an unsigned `.app`/`.ipa` as an artifact, to keep the code compiling for iOS (F4 review N3).
 - Running it on an iPhone or publishing to TestFlight/App Store requires an Apple Developer account and signing certificates stored as CI secrets — planned only when needed.

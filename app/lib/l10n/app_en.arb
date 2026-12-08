@@ -330,9 +330,9 @@
   "@panelFrequency": {
     "description": "Lite app: panel.frequency"
   },
-  "panelEvery": "every ~{n} min",
+  "panelEvery": "every {n} min",
   "@panelEvery": {
-    "description": "Lite app: panel.every",
+    "description": "Lite app: panel.every (\"every ~{n} min\"), without the ~ that ADR 0006 keeps for estimated times: the frequency is an average (F4 review N1)",
     "placeholders": {
       "n": {
         "type": "int"

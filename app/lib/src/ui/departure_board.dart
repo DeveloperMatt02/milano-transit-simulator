@@ -83,10 +83,9 @@ class _Row extends StatelessWidget {
               LineBadge(departure.lineId, mode: departure.trip.mode),
               const SizedBox(width: 10),
               Expanded(
+                // No line limit: one would end a long name with an ellipsis (F4 review N2).
                 child: Text(
                   destination,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.fg),
                 ),
               ),

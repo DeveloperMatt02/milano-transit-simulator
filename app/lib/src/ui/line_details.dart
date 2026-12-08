@@ -128,9 +128,6 @@ class LineDetails extends ConsumerWidget {
               child: DataBox(
                 title: l.panelFrequency,
                 value: headway == null ? l.panelNoService : l.panelEvery(jsRound(headway / 60)),
-                semanticValue: headway == null
-                    ? null
-                    : l.a11yAbout(l.panelEvery(jsRound(headway / 60)).replaceFirst('~', '')),
               ),
             ),
           ],

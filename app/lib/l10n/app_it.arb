@@ -79,7 +79,7 @@
   "panelClose": "Chiudi",
   "panelRunning": "MEZZI IN VIAGGIO",
   "panelFrequency": "FREQUENZA ATTUALE",
-  "panelEvery": "ogni ~{n} min",
+  "panelEvery": "ogni {n} min",
   "panelNoService": "nessun servizio",
   "panelTermini": "CAPOLINEA",
   "panelStationsList": "STAZIONI",

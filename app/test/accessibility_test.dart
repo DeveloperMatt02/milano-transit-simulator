@@ -357,5 +357,13 @@ void main() {
       final boxes = paragraph.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 8));
       expect({for (final box in boxes) box.top}, hasLength(1)); // every character on the same line
     });
+
+    testWidgets('a board with large text cuts no name short with an ellipsis (F4 review N2)', (tester) async {
+      await _pumpApp(tester, textScale: 2.0);
+      _select(tester, const StationSelection('duomo'));
+      await _frames(tester);
+      expect(find.byType(DepartureBoard), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is RichText && w.overflow == TextOverflow.ellipsis), findsNothing);
+    });
   });
 }

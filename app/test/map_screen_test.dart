@@ -490,7 +490,7 @@ void main() {
       expect(find.byType(StatusPanel), findsOneWidget); // back on the map
       expect(find.byType(LineDetails), findsOneWidget);
       expect(find.text(en.filterFilobus), findsOneWidget);
-      expect(find.textContaining('every ~'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^every \d+ min$')), findsOneWidget); // no ~ (F4 review N1)
       expect(find.text(en.panelTermini), findsOneWidget);
       expect(find.textContaining(RegExp(r'^[^\n]+\n[^\n]+$')), findsOneWidget); // two termini, one per line
       expect(find.text(en.panelStopsList), findsOneWidget);
