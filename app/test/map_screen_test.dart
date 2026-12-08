@@ -342,7 +342,7 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(TimelineBar), findsOneWidget); // present, empty in real time
+    expect(find.byType(TimelineBar), findsNothing); // not built in real time
     expect(find.byType(Slider), findsNothing);
     expectDateLine('Wed 9 Dec 2026', 'WEEKDAY');
     expect(find.text('08:00:00'), findsOneWidget);
@@ -631,8 +631,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
-      // A metro train north of the Duomo, in the part of the fake's area the panels leave free.
-      final train = features(map.vehicles.last).firstWhere((f) => at(f).$1 > 45.48 && at(f).$1 < 45.51);
+      // A metro train just north of the Duomo, in the part of the fake's area the panels leave
+      // free (between the status panel, measured, and the details sheet).
+      final train = features(map.vehicles.last).firstWhere((f) => at(f).$1 > 45.47 && at(f).$1 < 45.49);
       final (lat, lon) = at(train);
       map.tap!(FeatureHit(tripIds: [prop(train, 't')! as String], lat: lat, lon: lon));
       await frames(tester, 14); // past the wait after the camera move

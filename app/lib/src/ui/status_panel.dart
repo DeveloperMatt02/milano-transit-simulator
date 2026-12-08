@@ -108,17 +108,23 @@ class StatusPanel extends StatelessWidget {
                 children: [
                   Row(
                     children: [
+                      // One line: with large text the clock shrinks to fit rather than break.
                       Expanded(
-                        child: Text(
-                          formatClock(simTime),
-                          style: TextStyle(
-                            fontFamily: fontMono,
-                            fontSize: 28,
-                            height: 1.15,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
-                            color: p.clock,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            formatClock(simTime),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: fontMono,
+                              fontSize: 28,
+                              height: 1.15,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.5,
+                              color: p.clock,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ),

@@ -65,15 +65,32 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   String? _lineShown;
   String? _lineFocused;
 
-  /// Edges of the map covered by panels: the status panel at the top left; the details on the
-  /// right (wide) or in the lower half (phone). Computed when needed, not at build time: the
-  /// first camera move comes in the frame after the selection, before the next build.
+  /// The status panel with the shown line's chip, and the time travel bar, as laid out last.
+  final _topPanelKey = GlobalKey();
+  final _timelineKey = GlobalKey();
+
+  /// Where a panel is on the screen, once laid out (null while hidden).
+  Rect? _rectOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// Edges of the map covered by panels, measured: the status panel at the top (on the left
+  /// when it stands beside the time travel bar); the details on the right (wide) or in the lower
+  /// half (phone); the time travel bar at the bottom. Computed when needed, not at build time:
+  /// the first camera move comes in the frame after the selection, before the next build.
   EdgeInsets _covered({required bool details}) {
-    final timeline = ref.read(simControlsProvider).realTime ? 0.0 : 280.0;
-    final chip = ref.read(shownLineProvider) == null ? 0.0 : 56.0; // the shown line, under the panel
-    return _mapSize.width >= sidePanelMinWidth
-        ? EdgeInsets.only(right: details ? 380 + 24 : 0, bottom: timeline)
-        : EdgeInsets.only(top: 180 + chip, bottom: details ? _mapSize.height * 0.45 : timeline);
+    final top = _rectOf(_topPanelKey);
+    final timeline = _rectOf(_timelineKey);
+    final bottom = timeline == null ? 0.0 : math.max(0.0, _mapSize.height - timeline.top);
+    if (_mapSize.width >= sidePanelMinWidth) {
+      return EdgeInsets.only(right: details ? 380 + 24 : 0, bottom: bottom);
+    }
+    final sheet = details ? _mapSize.height * 0.45 : 0.0;
+    return _panelsSideBySide(_mapSize)
+        ? EdgeInsets.only(left: top?.right ?? 0, bottom: math.max(sheet, bottom))
+        : EdgeInsets.only(top: top?.bottom ?? 0, bottom: details ? sheet : bottom);
   }
 
   @override
@@ -192,7 +209,9 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _movedAt = _now;
     // On wide screens the status panel and the line's chip sit at the top left, over the map
     // (on phones [_covered] already keeps the top clear): a whole line must fit below them.
-    final panel = _mapSize.width >= sidePanelMinWidth ? const EdgeInsets.only(top: 250) : EdgeInsets.zero;
+    final panel = _mapSize.width >= sidePanelMinWidth
+        ? EdgeInsets.only(top: _rectOf(_topPanelKey)?.bottom ?? 0)
+        : EdgeInsets.zero;
     final padding = fitPadding(_covered(details: true) + panel + const EdgeInsets.all(32), _mapSize);
     unawaited(map.fitBounds(bounds, padding: padding));
   }
@@ -325,34 +344,22 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PointerInterceptor(child: const _Status()),
-                        if (shown != null) ...[
-                          const SizedBox(height: 8),
-                          PointerInterceptor(child: _ShownLineChip(lineId: shown)),
-                        ],
+                child: _Panels(
+                  top: Column(
+                    key: _topPanelKey,
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PointerInterceptor(child: const _Status()),
+                      if (shown != null) ...[
+                        const SizedBox(height: 8),
+                        PointerInterceptor(child: _ShownLineChip(lineId: shown)),
                       ],
-                    ),
+                    ],
                   ),
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: PointerInterceptor(child: const TimelineBar()),
-                  ),
+                  timeline: ref.watch(simControlsProvider.select((c) => c.realTime))
+                      ? null
+                      : PointerInterceptor(key: _timelineKey, child: const TimelineBar()),
                 ),
               ),
             ),
@@ -362,6 +369,64 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       ),
     );
   }
+}
+
+/// The time travel bar beside the status panel instead of under it: on screens wide enough for
+/// both but too short to stack them (a phone held sideways).
+bool _panelsSideBySide(Size size) => size.width >= 720 && size.height < 560;
+
+/// The status panel at the top left and the time travel bar at the bottom, never over each
+/// other: on a phone held sideways they stand side by side; otherwise the status panel keeps
+/// its height up to half the screen and the bar takes what is left. Either scrolls when large
+/// text makes it taller than its share. Only the panels take pointers: the gap between them is
+/// the map's.
+class _Panels extends StatelessWidget {
+  const _Panels({required this.top, required this.timeline});
+
+  final Widget top;
+  final Widget? timeline;
+
+  static Widget _scrolling(Widget child) => SingleChildScrollView(child: child);
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final topPanel = Align(
+        alignment: Alignment.topLeft,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: _scrolling(top)),
+      );
+      final bar = timeline;
+      if (bar == null) return Align(alignment: Alignment.topLeft, child: topPanel);
+      final timelinePanel = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _scrolling(bar));
+      if (_panelsSideBySide(MediaQuery.sizeOf(context))) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            topPanel,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Align(alignment: Alignment.bottomCenter, child: timelinePanel),
+            ),
+          ],
+        );
+      }
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
+            child: Align(alignment: Alignment.topLeft, heightFactor: 1, child: topPanel),
+          ),
+          Flexible(
+            child: Align(alignment: Alignment.bottomCenter, heightFactor: 1, child: timelinePanel),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Rebuilds with the clock (about four times a second), apart from the map.
