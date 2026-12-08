@@ -49,13 +49,16 @@ class ServiceDateNotifier extends Notifier<CivilDate> {
 final dayBuilderProvider = Provider<Future<ServiceDay> Function(DayRequest)>((ref) => buildServiceDayInBackground);
 
 /// The timetable and engine of a service date. A dataset that was just downloaded is saved once
-/// a day has been built from it, so the saved copy always parses.
+/// a day has been built from it, so the saved copy always parses; when it cannot be used, the day
+/// comes from the saved copy, which stays (F4 review L1).
 final serviceDayProvider = FutureProvider.autoDispose.family<ServiceDay, CivilDate>((ref, date) async {
   final synthetic = await ref.watch(syntheticFilesProvider.future);
   final load = await ref.watch(gtfsLoadProvider.future);
-  final day = await ref.watch(dayBuilderProvider)(DayRequest(date: date, synthetic: synthetic, gtfs: load.files));
+  final day = await ref.watch(dayBuilderProvider)(
+    DayRequest(date: date, synthetic: synthetic, gtfs: load.files, savedGtfs: load.saved),
+  );
   final files = load.files;
-  if (load.origin == GtfsOrigin.network && files != null && day.gtfsLoaded) {
+  if (load.origin == GtfsOrigin.network && files != null && day.gtfsBuiltAt == files.builtAt) {
     unawaited(ref.read(gtfsRepositoryProvider).save(files).catchError((Object _) {}));
   }
   return day;

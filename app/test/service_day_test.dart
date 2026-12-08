@@ -1,11 +1,24 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/src/data/files.dart';
+import 'package:milano_transit/src/data/gtfs_repository.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
+import 'package:milano_transit/src/state/providers.dart';
 import 'package:transit_core/transit_core.dart';
 
 import 'support/files.dart';
+
+class _RecordingCache implements GtfsCache {
+  final written = <String>[];
+
+  @override
+  Future<GtfsFiles?> read() async => null;
+
+  @override
+  Future<void> write(GtfsFiles files) async => written.add(files.builtAt);
+}
 
 void main() {
   final synthetic = syntheticFiles();
@@ -160,6 +173,56 @@ void main() {
     test('natural order of line ids', () {
       final ids = ['N25', '2', 'M1', '15', 'N3', '90', '10', 'Z601', '9X'];
       expect(ids..sort(compareLineIds), ['2', '9X', '10', '15', '90', 'M1', 'N3', 'N25', 'Z601']);
+    });
+  });
+
+  group('a downloaded dataset that cannot be used, with a saved copy (F4 review L1)', () {
+    GtfsFiles rebuilt(String builtAt, {String? timetable}) => GtfsFiles(
+      meta: jsonEncode((jsonDecode(gtfs.meta) as Map<String, dynamic>)..['built_at'] = builtAt),
+      network: gtfs.network,
+      timetable: timetable ?? gtfs.timetable,
+      shapes: gtfs.shapes,
+    );
+    final broken = rebuilt('broken', timetable: '{"version": 1}');
+    final newer = rebuilt('newer');
+    final date = CivilDate(2026, 10, 6);
+
+    test('the day comes from the saved copy, with the error of the new one', () {
+      final day = buildServiceDay(DayRequest(date: date, synthetic: synthetic, gtfs: broken, savedGtfs: gtfs));
+      expect((day.gtfsLoaded, day.feedVersion, day.gtfsBuiltAt), (true, '999', 'fixture'));
+      expect(day.gtfsError, isNotNull);
+      expect(day.schedule.sources['M1'], TimetableSource.gtfs);
+      final usable = buildServiceDay(DayRequest(date: date, synthetic: synthetic, gtfs: newer, savedGtfs: gtfs));
+      expect((usable.gtfsBuiltAt, usable.gtfsError), ('newer', null));
+    });
+
+    /// The day and what the cache was asked to write, through the providers.
+    Future<(ServiceDay, List<String>)> dayThroughProviders(GtfsLoad load) async {
+      final cache = _RecordingCache();
+      final container = ProviderContainer.test(
+        overrides: [
+          syntheticFilesProvider.overrideWithValue(AsyncData(synthetic)),
+          gtfsLoadProvider.overrideWithValue(AsyncData(load)),
+          dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
+          gtfsRepositoryProvider.overrideWithValue(
+            GtfsRepository(fetch: (name, {build}) => throw UnimplementedError(), cache: cache),
+          ),
+        ],
+      );
+      final day = await container.listen(serviceDayProvider(date).future, (_, _) {}).read();
+      await Future<void>.delayed(Duration.zero); // the save is not awaited
+      return (day, cache.written);
+    }
+
+    test('the saved copy is not overwritten by the build that could not be used', () async {
+      final (day, written) = await dayThroughProviders(GtfsLoad(broken, GtfsOrigin.network, saved: gtfs));
+      expect(day.gtfsBuiltAt, 'fixture');
+      expect(written, isEmpty);
+      final (_, newerWritten) = await dayThroughProviders(GtfsLoad(newer, GtfsOrigin.network, saved: gtfs));
+      expect(newerWritten, ['newer']);
+      final (alone, aloneWritten) = await dayThroughProviders(GtfsLoad(broken, GtfsOrigin.network));
+      expect(alone.gtfsLoaded, isFalse);
+      expect(aloneWritten, isEmpty);
     });
   });
 

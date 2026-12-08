@@ -545,7 +545,8 @@ class _Status extends ConsumerWidget {
                       '${stats.skipped} frames skipped${stats.failed > 0 ? ', ${stats.failed} failed' : ''}',
                   'view ${stats.viewKm2?.toStringAsFixed(1) ?? '?'} km², ${stats.nearby} surface vehicles close up',
                 ],
-                if (value.gtfsError != null) 'GTFS error: ${value.gtfsError}',
+                if (value.gtfsError != null)
+                  'GTFS error: ${value.gtfsError}${value.gtfsLoaded ? ' (the saved copy is used)' : ''}',
               ].join('\n'),
       ),
     );

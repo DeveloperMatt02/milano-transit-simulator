@@ -15,9 +15,18 @@ class DirectoryGtfsCache implements GtfsCache {
 
   final Future<Directory> Function() _directory;
 
+  /// A write cut between its two renames (the app killed, the phone switched off) leaves no
+  /// directory and the previous copy in `.old`: put it back (F4 review L2). `.new` is never read,
+  /// because a write cut while filling it can leave a file short.
+  static Future<void> _recover(Directory dir) async {
+    final old = Directory('${dir.path}.old');
+    if (!await dir.exists() && await old.exists()) await old.rename(dir.path);
+  }
+
   @override
   Future<GtfsFiles?> read() async {
     final dir = await _directory();
+    await _recover(dir);
     final files = [for (final name in GtfsFiles.names) File('${dir.path}/$name')];
     if (!(await Future.wait(files.map((f) => f.exists()))).every((e) => e)) return null;
     final [meta, network, timetable, shapes] = await Future.wait(files.map((f) => f.readAsString()));
@@ -27,6 +36,7 @@ class DirectoryGtfsCache implements GtfsCache {
   @override
   Future<void> write(GtfsFiles files) async {
     final dir = await _directory();
+    await _recover(dir);
     final fresh = Directory('${dir.path}.new');
     final old = Directory('${dir.path}.old');
     if (await fresh.exists()) await fresh.delete(recursive: true);

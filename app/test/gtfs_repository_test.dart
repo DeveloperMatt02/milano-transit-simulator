@@ -93,10 +93,11 @@ void main() {
     expect(site.requests, ['meta.json']);
   });
 
-  test('downloads a newer build than the saved one', () async {
+  test('downloads a newer build than the saved one, and keeps the saved one at hand', () async {
     final site = _Site(_files('b2'));
     final load = await GtfsRepository(fetch: site.fetch, cache: _MemoryCache(_files('b1'))).load();
     expect((load.origin, load.files!.builtAt), (GtfsOrigin.network, 'b2'));
+    expect(load.saved?.builtAt, 'b1'); // for a build that turns out unusable (F4 review L1)
   });
 
   test('offline: the saved copy, with the error', () async {
@@ -215,5 +216,34 @@ void main() {
     final saved = await cache.read();
     expect([saved!.builtAt, saved.shapes], ['b2', 'shapes b2']);
     expect(root.listSync().map((e) => e.path.split('/').last), ['gtfs']);
+  });
+
+  test('DirectoryGtfsCache: a write cut between its renames keeps the previous copy (F4 review L2)', () async {
+    final root = await Directory.systemTemp.createTemp('gtfs_cache_test');
+    addTearDown(() => root.delete(recursive: true));
+    final cache = DirectoryGtfsCache(() async => Directory('${root.path}/gtfs'));
+    await cache.write(_files('b1'));
+    // The state the cut leaves: gtfs renamed to gtfs.old, gtfs.new not renamed yet. It is given a
+    // short file, as a write cut earlier would leave it, to show it is never read.
+    await Directory('${root.path}/gtfs').rename('${root.path}/gtfs.old');
+    final fresh = await Directory('${root.path}/gtfs.new').create();
+    for (final name in GtfsFiles.names) {
+      await File('${fresh.path}/$name').writeAsString(name == 'shapes.json' ? 'sha' : _files('b2')[name]);
+    }
+    final saved = await cache.read();
+    expect([saved?.builtAt, saved?.shapes], ['b1', 'shapes b1']);
+    await cache.write(_files('b2'));
+    expect((await cache.read())?.shapes, 'shapes b2');
+    expect(root.listSync().map((e) => e.path.split('/').last), ['gtfs']);
+  });
+
+  test('DirectoryGtfsCache: a first write cut before its rename leaves no copy', () async {
+    final root = await Directory.systemTemp.createTemp('gtfs_cache_test');
+    addTearDown(() => root.delete(recursive: true));
+    final fresh = await Directory('${root.path}/gtfs.new').create();
+    for (final name in GtfsFiles.names) {
+      await File('${fresh.path}/$name').writeAsString(_files('b1')[name]);
+    }
+    expect(await DirectoryGtfsCache(() async => Directory('${root.path}/gtfs')).read(), isNull);
   });
 }

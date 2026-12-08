@@ -1,7 +1,7 @@
-/// User choices kept between runs (Lite app: localStorage `mts.theme`, `mts.lang`).
+/// User choices kept between runs, under the Lite app's keys and values (`localStorage`
+/// `mts.theme`, `mts.lang`). The platform stores are in preferences_store.dart (Android, iOS) and
+/// preferences_store_web.dart.
 library;
-
-import 'package:shared_preferences/shared_preferences.dart';
 
 abstract interface class Preferences {
   static const themeKey = 'mts.theme';
@@ -25,23 +25,4 @@ class MemoryPreferences implements Preferences {
 
   @override
   Future<void> set(String key, String? value) async => value == null ? _values.remove(key) : _values[key] = value;
-}
-
-/// The platform store (SharedPreferences, localStorage on the web), read once at start-up.
-class SharedPreferencesStore implements Preferences {
-  SharedPreferencesStore._(this._prefs);
-
-  final SharedPreferencesWithCache _prefs;
-
-  static Future<SharedPreferencesStore> open() async => SharedPreferencesStore._(
-    await SharedPreferencesWithCache.create(
-      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: Preferences.keys),
-    ),
-  );
-
-  @override
-  String? get(String key) => _prefs.getString(key);
-
-  @override
-  Future<void> set(String key, String? value) => value == null ? _prefs.remove(key) : _prefs.setString(key, value);
 }

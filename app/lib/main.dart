@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/app.dart';
 import 'src/data/preferences.dart';
+import 'src/data/preferences_store.dart' if (dart.library.js_interop) 'src/data/preferences_store_web.dart';
 import 'src/state/providers.dart';
 
 Future<void> main() async {
@@ -19,7 +20,7 @@ Future<void> main() async {
   // store (private browsing, storage errors) the choices last for this run only.
   Preferences preferences;
   try {
-    preferences = await SharedPreferencesStore.open();
+    preferences = await openPreferences();
   } on Object {
     preferences = MemoryPreferences();
   }

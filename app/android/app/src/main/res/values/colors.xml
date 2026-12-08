@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand red of the Noorda theme and of the Lite app's favicon. -->
+    <color name="ic_launcher_background">#E2231A</color>
+</resources>

@@ -23,13 +23,17 @@ enum GtfsOrigin {
 }
 
 class GtfsLoad {
-  const GtfsLoad(this.files, this.origin, {this.error});
+  const GtfsLoad(this.files, this.origin, {this.error, this.saved});
 
   final GtfsFiles? files;
   final GtfsOrigin origin;
 
   /// Why the download failed (null when it succeeded or was not needed).
   final Object? error;
+
+  /// The saved copy, when [files] were downloaded now: the day uses it if they cannot be used
+  /// (F4 review L1).
+  final GtfsFiles? saved;
 }
 
 /// Reads one published file (`meta.json`, ...) as text: the copy of [build] when given (the
@@ -87,7 +91,7 @@ class GtfsRepository {
     }
     try {
       final fresh = await _download(skipIfBuiltAt: saved?.builtAt).timeout(timeout);
-      return fresh == null ? GtfsLoad(saved, GtfsOrigin.cache) : GtfsLoad(fresh, GtfsOrigin.network);
+      return fresh == null ? GtfsLoad(saved, GtfsOrigin.cache) : GtfsLoad(fresh, GtfsOrigin.network, saved: saved);
     } on Object catch (error) {
       return saved == null
           ? GtfsLoad(null, GtfsOrigin.none, error: error)

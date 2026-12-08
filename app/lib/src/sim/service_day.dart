@@ -9,11 +9,14 @@ import 'package:transit_core/transit_core.dart';
 import '../data/files.dart';
 
 class DayRequest {
-  const DayRequest({required this.date, required this.synthetic, this.gtfs});
+  const DayRequest({required this.date, required this.synthetic, this.gtfs, this.savedGtfs});
 
   final CivilDate date;
   final SyntheticFiles synthetic;
   final GtfsFiles? gtfs;
+
+  /// The saved copy, tried when [gtfs] was just downloaded and cannot be used (F4 review L1).
+  final GtfsFiles? savedGtfs;
 }
 
 /// A metro line as drawn on the map: its paths with the coordinates the engine uses.
@@ -93,6 +96,7 @@ class ServiceDay {
     this.feedVersion,
     this.feedAttribution,
     this.gtfsError,
+    this.gtfsBuiltAt,
   });
 
   final CivilDate date;
@@ -119,8 +123,12 @@ class ServiceDay {
   /// Attribution of the GTFS dataset, as its meta.json words it (CC BY).
   final String? feedAttribution;
 
-  /// Why the GTFS dataset could not be read (the day then uses the estimated timetable).
+  /// Why the GTFS dataset could not be used: the day then uses the saved copy, when there is one
+  /// and it can be used, otherwise the estimated timetable.
   final String? gtfsError;
+
+  /// `built_at` of the GTFS dataset the day uses, so the app saves only a dataset that built one.
+  final String? gtfsBuiltAt;
 
   /// Parsing, composing and indexing, measured where it ran.
   final Duration buildTime;
@@ -148,7 +156,8 @@ LineRoutes lineRoutesOf(ServiceDay day, String lineId) => (_routesOfDay[day] ??=
 Map<String, dynamic> _json(String text) => jsonDecode(text) as Map<String, dynamic>;
 
 /// Builds a [ServiceDay]; pure, so it can run in an isolate ([buildServiceDayInBackground]).
-/// A GTFS dataset that does not parse is reported and left out: every line is then estimated.
+/// A GTFS dataset that cannot be used is reported and left out: the day uses the saved copy when
+/// there is one, otherwise every line is estimated.
 ServiceDay buildServiceDay(DayRequest request) {
   final watch = Stopwatch()..start();
   final metro = MetroNetwork.fromJson(_json(request.synthetic.metroNetwork));
@@ -159,24 +168,6 @@ ServiceDay buildServiceDay(DayRequest request) {
     surface: surface,
   );
 
-  GtfsDataset? dataset;
-  String? gtfsError;
-  final files = request.gtfs;
-  if (files != null) {
-    try {
-      dataset = GtfsDataset.fromJson(
-        network: _json(files.network),
-        timetable: _json(files.timetable),
-        shapes: _json(files.shapes),
-        meta: _json(files.meta),
-      );
-    } on Object catch (error) {
-      gtfsError = '$error';
-    }
-  }
-
-  // A dataset can parse and still fail to compose (an index out of range, a malformed
-  // pattern): the day then uses the estimated timetable, as when it does not parse at all.
   ({DailySchedule schedule, PlaceRegistry places, TransitEngine engine}) compose(GtfsDataset? gtfs) {
     final composer = ScheduleComposer(synthetic: scheduler, gtfs: gtfs);
     final schedule = composer.compose(request.date);
@@ -184,16 +175,30 @@ ServiceDay buildServiceDay(DayRequest request) {
     return (schedule: schedule, places: places, engine: TransitEngine(schedule.trips, places));
   }
 
-  ({DailySchedule schedule, PlaceRegistry places, TransitEngine engine}) composed;
-  try {
-    composed = compose(dataset);
-  } on Object catch (error) {
-    if (dataset == null) rethrow;
-    gtfsError = '$error';
-    dataset = null;
-    composed = compose(null);
+  // A dataset can fail to parse, or parse and still fail to compose (an index out of range, a
+  // malformed pattern). Then the saved copy is tried, if the dataset was just downloaded (F4
+  // review L1), and without either the day uses the estimated timetable. The first error is kept
+  // for the diagnostics.
+  GtfsDataset? dataset;
+  String? gtfsError;
+  String? gtfsBuiltAt;
+  ({DailySchedule schedule, PlaceRegistry places, TransitEngine engine})? composed;
+  for (final files in [request.gtfs, request.savedGtfs].nonNulls) {
+    try {
+      final gtfs = GtfsDataset.fromJson(
+        network: _json(files.network),
+        timetable: _json(files.timetable),
+        shapes: _json(files.shapes),
+        meta: _json(files.meta),
+      );
+      composed = compose(gtfs);
+      (dataset, gtfsBuiltAt) = (gtfs, files.builtAt);
+      break;
+    } on Object catch (error) {
+      gtfsError ??= '$error';
+    }
   }
-  final (:schedule, :places, :engine) = composed;
+  final (:schedule, :places, :engine) = composed ?? compose(null);
 
   (double, double)? at(String id) {
     final place = places[id];
@@ -262,6 +267,7 @@ ServiceDay buildServiceDay(DayRequest request) {
       _ => null,
     },
     gtfsError: gtfsError,
+    gtfsBuiltAt: gtfsBuiltAt,
     buildTime: watch.elapsed,
   );
 }
