@@ -4,7 +4,32 @@ Run on 2026-12-08 at `1346b73`: Gemini 4 Neon (High) through the Antigravity CLI
 
 ## Dispositions
 
-Pending: being checked and fixed on `f4-flutter-app`.
+Every finding was read against the code at `1346b73` before any change. Each fix came with a test that failed first, except where the table says otherwise. Of the 20 findings, 18 are fixed, 2 are deferred with reasons, and 3 claims inside them turned out false. Both "unverified items" were checked and are false.
+
+| # | Finding | Checked | Disposition |
+|---|---|---|---|
+| 1 | GTFS that parses but fails to compose leaves no timetable | Confirmed. The division by zero in `engine.dart` is false: the moving branch runs only when departure < t < next arrival, so the duration is positive. | Fixed in `cb8325b`: composing and building the engine sit inside the fallback, the day uses estimated times with the error, and the copy is not saved. |
+| 2 | The downloaded copy saved again on every date, writes overlapping | Confirmed | Fixed in `4944cfa`: saved once per build per run, writes queued, a failed write retried by the next day. |
+| 3 | No estimated-times notice for a followed vehicle | Confirmed | Fixed in `2408c40`: the vehicle details show the ADR 0006 line notice, and the status panel counts the followed vehicle's line. |
+| 4 | Headway across long service gaps, none at the first pass | Confirmed | Fixed in `6a31c0d` (core): only the stretch of service around the time counts. |
+| 5 | Date picker asserts on a date past its range | Confirmed | Fixed in `a423c93`: the range widens to the date shown. |
+| 6 | Side details over the time travel bar from 840 dp | Confirmed (32 dp at 1280×800, most of the bar at 892×412) | Fixed in `0833aac`: with the side panel open the panels keep to its left and stack when held sideways. Checked in Chrome at 1280×800. |
+| 7 | Without a map the frame loop skipped closing ended trips and hiding dropped lines | Confirmed | Fixed in `2408c40`. Deferred: a fallback when the map style cannot load offline, with #11. |
+| 8 | Slider's right end wraps to 03:00 | Confirmed | Fixed in `a423c93`: the last step is 02:59:30. |
+| 9 | Whole-network `activeVehicles` every frame | Confirmed in substance | Deferred: already an open item in `STATO_transit.md`. The diagnostics line shows the time it takes; measure on the OnePlus Nord 4 before filtering in the core. |
+| 10 | Stale async results after a theme switch or close | Confirmed | Fixed in `0833aac`: style loads, area reports and taps drop results of a replaced map or a closed screen; a failed area report is no longer unhandled. No widget test (needs the platform map); checked in Chrome with five theme switches 200 ms apart. |
+| 11 | Offline start waits for the download timeout; no retry later | Confirmed | Deferred: already an open item; needs Matteo's decision (saved copy at once and a refresh in the background). |
+| 12 | Browser cache defeats the before/after `meta.json` check | Confirmed (Pages sends `max-age=600`) | Fixed in `4944cfa`: `meta.json` asked with a new query each time, data files with their build. Checked in Chrome. Remaining risk: Pages' CDN ignores the query (checked with curl), and the data files carry no build stamp, so a deploy reaching its caches unevenly can still mix builds for a moment. A build stamp in each file belongs to the builder (`scripts/build_gtfs.py`). |
+| 13 | Dark theme: white on the accent is 3.29:1 | Confirmed | Fixed in `a423c93`: the panel's near black, 5.35:1. The dark Real time switch now has a dark thumb. |
+| 14 | Manual clock jumps after a page or the background | Confirmed | Fixed in `6a31c0d` (core): at most 1 s of wall time per tick in manual mode. |
+| 15 | A pick does not refocus the camera | Confirmed in a narrower case: the same station or line picked again after moving the map (a first search pick after a map tap did move it) | Fixed in `2408c40`: picks compared by identity. |
+| 16 | Details keep the previous scroll position | Confirmed | Fixed in `a423c93`: scroll view and sheet keyed by the selection. |
+| 17 | Slider without a label; badges read before names | The slider part is false: `Slider` puts its `label` on its semantics node (`slider.dart`, `config.label = label`). The badges are confirmed. | Badges fixed in `a423c93`. |
+| 18 | No safe area under the phone sheet and beside the lines header | Confirmed | Fixed in `a423c93` (widget tests; not tried on a device with a notch). |
+| 19 | `'null'` release, empty stops heading, blank loading details, WebGL probe context | Confirmed | Fixed in `cb8325b` (release) and `a423c93` (the rest; the probe has no test, it is web only). |
+| 20 | Test gaps | Confirmed | Fixed in `a423c93`: other metro lines fading, all four ADR 0006 notices, a phone held sideways in the guideline checks (now three window sizes, as the docs say), and the date picker's labels and contrast (Material's 43 dp day cells are outside the tap-size check). The search page and the no-WebGL screen are still outside the guideline loop. |
+| U1 | `#simulation` lost to the router's redirect | False: a release build opened at `#simulation` starts with real time off (Chrome, twice). | None |
+| U2 | Android padding units for `newLatLngBounds` | False: `maplibre_gl` 0.27.1 converts them with `toPixels(density)` (`Convert.java`). | None |
 
 ## Gemini's report
 
