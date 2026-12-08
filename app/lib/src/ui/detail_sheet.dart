@@ -15,6 +15,9 @@ import 'line_details.dart';
 /// below it they open in a bottom sheet (Material's expanded window class starts at 840 dp).
 const sidePanelMinWidth = 840.0;
 
+/// The side panel's width; it sits 12 dp from the screen's edges.
+const sidePanelWidth = 380.0;
+
 /// The selected station, vehicle or line: a side panel on wide screens, a draggable bottom
 /// sheet on phones (half height, up to nearly full; dragging it down closes it). The keyboard
 /// focus moves into the details when they open (Tab reaches their close button first), and
@@ -79,7 +82,7 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: SizedBox(
-                  width: 380,
+                  width: sidePanelWidth,
                   child: _Panel(
                     child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: content),
                   ),

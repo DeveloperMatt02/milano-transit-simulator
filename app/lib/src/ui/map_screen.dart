@@ -93,7 +93,14 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final timeline = _rectOf(_timelineKey);
     final bottom = timeline == null ? 0.0 : math.max(0.0, _mapSize.height - timeline.top);
     if (_mapSize.width >= sidePanelMinWidth) {
-      return EdgeInsets.only(right: details ? 380 + 24 : 0, bottom: bottom);
+      // Held sideways, the details at the side leave the panels a column too narrow to stand
+      // side by side: the status panel then covers the top of what is left.
+      final stacked = details && _panelsSideBySide(_mapSize);
+      return EdgeInsets.only(
+        top: stacked ? top?.bottom ?? 0 : 0,
+        right: details ? sidePanelWidth + 24 : 0,
+        bottom: bottom,
+      );
     }
     final sheet = details ? _mapSize.height * 0.45 : 0.0;
     return _panelsSideBySide(_mapSize)
@@ -351,6 +358,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final selected = ref.watch(selectionProvider) != null;
     final shown = ref.watch(shownLineProvider);
     _mapSize = MediaQuery.sizeOf(context);
+    // Details at the side (wide screens) take the right of the screen: the panels keep left of it.
+    final sidePanel = selected && _mapSize.width >= sidePanelMinWidth;
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A dialog, menu or page over the map (date picker, speed menu, search, lines, settings).
     final routeAbove = !(ModalRoute.isCurrentOf(context) ?? true);
@@ -385,8 +394,9 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
             if (routeAbove) Positioned.fill(child: PointerInterceptor(child: const SizedBox.expand())),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.fromLTRB(12, 12, sidePanel ? 12 + sidePanelWidth + 12 : 12, 12),
                 child: _Panels(
+                  sideBySide: _panelsSideBySide(_mapSize) && !sidePanel,
                   topKey: _topPanelKey,
                   timelineKey: _timelineKey,
                   top: Column(
@@ -419,15 +429,23 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
 bool _panelsSideBySide(Size size) => size.width >= 720 && size.height < 560;
 
 /// The status panel at the top left and the time travel bar at the bottom, never over each
-/// other: on a phone held sideways they stand side by side; otherwise the status panel keeps
-/// its height up to half the screen and the bar takes what is left. Either scrolls when large
+/// other: on a phone held sideways they stand side by side (unless details at the side leave
+/// too little width); otherwise the status panel keeps its height up to half the screen and
+/// the bar takes what is left. Either scrolls when large
 /// text makes it taller than its share. Only the panels take pointers: the gap between them is
 /// the map's.
 class _Panels extends StatelessWidget {
-  const _Panels({required this.top, required this.timeline, required this.topKey, required this.timelineKey});
+  const _Panels({
+    required this.top,
+    required this.timeline,
+    required this.sideBySide,
+    required this.topKey,
+    required this.timelineKey,
+  });
 
   final Widget top;
   final Widget? timeline;
+  final bool sideBySide;
 
   /// On the panels' scroll views: what the screen shows of them, for the camera.
   final GlobalKey topKey;
@@ -450,7 +468,7 @@ class _Panels extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 560),
         child: _scrolling(bar, timelineKey),
       );
-      if (_panelsSideBySide(MediaQuery.sizeOf(context))) {
+      if (sideBySide) {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

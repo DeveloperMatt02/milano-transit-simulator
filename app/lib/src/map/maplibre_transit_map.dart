@@ -65,7 +65,23 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     if (map == null) return;
     // A style (re)load drops our sources and layers: add them again with this theme's colours.
     _layersAdded = false;
-    final p = _palette;
+    // A theme switch builds a new map (and controller) while this one may still be adding its
+    // layers; the screen may close too. A stale load must not mark the new map ready.
+    bool stale() => !mounted || !identical(_map, map);
+    try {
+      await _addLayers(map, _palette);
+    } on Object {
+      if (stale()) return;
+      rethrow;
+    }
+    if (stale()) return;
+    _layersAdded = true;
+    widget.onReady(this);
+    await _reportBounds();
+  }
+
+  /// The app's sources and layers, empty until the screen pushes data.
+  static Future<void> _addLayers(MapLibreMapController map, TransitPalette p) async {
     await map.addGeoJsonSource('metro-lines', _empty);
     await map.addGeoJsonSource('metro-stations', _empty);
     await map.addGeoJsonSource('line-routes', _empty);
@@ -221,10 +237,6 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
       ),
       enableInteraction: false,
     );
-    _layersAdded = true;
-    if (!mounted) return;
-    widget.onReady(this);
-    await _reportBounds();
   }
 
   /// Stations are a few pixels wide: a tap counts within a 48 dp square around the finger
@@ -240,9 +252,10 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     try {
       features = await map.queryRenderedFeaturesInRect(rect, const ['vehicles', 'line-stops', 'metro-stations'], null);
     } on Object {
-      widget.onTap(const NothingHit());
+      if (mounted && identical(_map, map)) widget.onTap(const NothingHit());
       return;
     }
+    if (!mounted || !identical(_map, map)) return; // closed, or a new map, while asking
     // Vehicles carry their trip in `t`, stations and stops their place in `id` (geojson.dart).
     final places = <String>[];
     final trips = <String>[];
@@ -285,6 +298,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     _reporting = true;
     try {
       final region = await map.getVisibleRegion();
+      if (!mounted || !identical(_map, map)) return; // closed, or a new map, while asking
       widget.onBounds(
         GeoBounds(
           south: region.southwest.latitude,
@@ -294,6 +308,9 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
         ),
         moving: moving,
       );
+    } on Object {
+      // Called without waiting while the camera moves: an error here would go unhandled. The
+      // area is reported again when the camera stops.
     } finally {
       _reporting = false;
     }

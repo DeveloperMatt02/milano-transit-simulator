@@ -13,6 +13,7 @@ import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/router.dart';
 import 'package:milano_transit/src/ui/departure_board.dart';
+import 'package:milano_transit/src/ui/detail_sheet.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:milano_transit/src/ui/timeline_bar.dart';
 import 'package:transit_core/transit_core.dart';
@@ -244,6 +245,26 @@ void main() {
         final disclaimer = _rect(tester, find.text(en.statusSimulated));
         expect(screen.contains(disclaimer.center), isTrue);
         expect(timeline.contains(disclaimer.center), isFalse);
+      });
+    }
+
+    for (final (name, size) in [
+      ('a desktop window', const Size(1280, 800)),
+      ('a wide phone held sideways', const Size(892, 412)),
+    ]) {
+      testWidgets('details at the side leave the panels room on $name', (tester) async {
+        // F4 review (Gemini #6): the side panel opened over the time travel bar.
+        await _pumpApp(tester, size: size);
+        _select(tester, const StationSelection('duomo'));
+        await _frames(tester);
+        expect(tester.takeException(), isNull); // no overflow
+        final details = _rect(tester, find.byType(StationDetails));
+        final status = _shown(tester, StatusPanel);
+        final timeline = _shown(tester, TimelineBar);
+        expect(status.right, lessThanOrEqualTo(details.left), reason: '$status $details');
+        expect(timeline.right, lessThanOrEqualTo(details.left), reason: '$timeline $details');
+        expect(status.intersect(timeline).isEmpty, isTrue, reason: '$status $timeline');
+        expect((Offset.zero & size).contains(timeline.bottomRight - const Offset(1, 1)), isTrue);
       });
     }
 
