@@ -25,8 +25,12 @@ class _Site {
   int? switchAfter;
   final requests = <String>[];
 
-  Future<String> fetch(String name) async {
+  /// The build each request named (null: asked fresh), by file.
+  final builds = <String, List<String?>>{};
+
+  Future<String> fetch(String name, {String? build}) async {
     requests.add(name);
+    (builds[name] ??= []).add(build);
     if (switchAfter != null && requests.length > switchAfter!) published = next;
     final files = published;
     if (files == null) throw const SocketException('offline');
@@ -45,6 +49,30 @@ class _MemoryCache implements GtfsCache {
 
   @override
   Future<void> write(GtfsFiles files) async => saved = files;
+}
+
+/// A cache whose writes take a while, to see whether two of them overlap.
+class _SlowCache implements GtfsCache {
+  final written = <String>[];
+  var writing = 0;
+  var mostAtOnce = 0;
+  var failNext = false;
+
+  @override
+  Future<GtfsFiles?> read() async => null;
+
+  @override
+  Future<void> write(GtfsFiles files) async {
+    writing++;
+    mostAtOnce = writing > mostAtOnce ? writing : mostAtOnce;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    writing--;
+    if (failNext) {
+      failNext = false;
+      throw const FileSystemException('disk full');
+    }
+    written.add(files.builtAt);
+  }
 }
 
 void main() {
@@ -104,10 +132,42 @@ void main() {
     );
   });
 
+  test('meta.json is asked fresh each time and the data files by build, past any HTTP cache', () async {
+    // F4 review (Gemini #12): on the web the browser cache applies (Pages sends max-age=600),
+    // so the second meta.json could come from the cache and hide a deploy in between.
+    final site = _Site(_files('b1'));
+    await GtfsRepository(fetch: site.fetch).load();
+    expect(site.builds, {
+      'meta.json': [null, null],
+      'network.json': ['b1'],
+      'timetable.json': ['b1'],
+      'shapes.json': ['b1'],
+    });
+  });
+
+  test('a downloaded build is saved once, however many days are built, one write at a time', () async {
+    // F4 review (Gemini #2): every new date built a day and saved the copy again, and two
+    // writes at once renamed the same directories.
+    final cache = _SlowCache();
+    final repository = GtfsRepository(fetch: _Site(null).fetch, cache: cache);
+    await Future.wait([repository.save(_files('b1')), repository.save(_files('b1')), repository.save(_files('b2'))]);
+    await repository.save(_files('b2'));
+    expect(cache.written, ['b1', 'b2']);
+    expect(cache.mostAtOnce, 1);
+  });
+
+  test('a save that failed is tried again by the next day built', () async {
+    final cache = _SlowCache()..failNext = true;
+    final repository = GtfsRepository(fetch: _Site(null).fetch, cache: cache);
+    await expectLater(repository.save(_files('b1')), throwsA(isA<FileSystemException>()));
+    await repository.save(_files('b1'));
+    expect(cache.written, ['b1']);
+  });
+
   test('a download that hangs times out and falls back', () async {
     final never = Completer<String>();
     final repository = GtfsRepository(
-      fetch: (_) => never.future,
+      fetch: (_, {build}) => never.future,
       cache: _MemoryCache(_files('b1')),
       timeout: const Duration(milliseconds: 10),
     );
@@ -127,6 +187,22 @@ void main() {
     final fetch = httpFetcher(client, base: Uri.parse('https://example.org/site/data/gtfs/'));
     expect(await fetch('meta.json'), '{"n":"Libertà"}');
     await expectLater(fetch('network.json'), throwsA(isA<http.ClientException>()));
+  });
+
+  test('httpFetcher: meta.json never from a cache, data files keyed by their build', () async {
+    final urls = <Uri>[];
+    final client = MockClient((request) async {
+      urls.add(request.url);
+      return http.Response('{}', 200);
+    });
+    final fetch = httpFetcher(client, base: Uri.parse('https://example.org/site/data/gtfs/'));
+    await fetch('meta.json');
+    await fetch('meta.json');
+    await fetch('timetable.json', build: '2026-12-08T03:00:00Z');
+    expect(urls.map((u) => u.path), everyElement(startsWith('/site/data/gtfs/')));
+    expect(urls[0].queryParameters.keys, ['t']);
+    expect(urls[1].queryParameters['t'], isNot(urls[0].queryParameters['t']));
+    expect(urls[2].queryParameters, {'v': '2026-12-08T03:00:00Z'});
   });
 
   test('DirectoryGtfsCache: round trip, and a new copy replaces the old one', () async {

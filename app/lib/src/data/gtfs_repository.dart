@@ -32,8 +32,9 @@ class GtfsLoad {
   final Object? error;
 }
 
-/// Reads one published file (`meta.json`, ...) as text.
-typedef FetchText = Future<String> Function(String name);
+/// Reads one published file (`meta.json`, ...) as text: the copy of [build] when given (the
+/// data files), otherwise a fresh one that no cache in between may answer (`meta.json`).
+typedef FetchText = Future<String> Function(String name, {String? build});
 
 /// The saved copy of the last dataset that loaded correctly.
 abstract interface class GtfsCache {
@@ -51,10 +52,16 @@ const gtfsBaseUrl = String.fromEnvironment(
 );
 
 /// [FetchText] over HTTP. Bodies are decoded as UTF-8 whatever the headers say.
+///
+/// On the web the browser's HTTP cache applies, and Pages sends `max-age=600`: a cached
+/// `meta.json` could hide a deploy, and a cached data file could belong to the build before. So
+/// `meta.json` gets a query that is new each time, and the data files one that names the build.
 FetchText httpFetcher(http.Client client, {Uri? base}) {
   final root = base ?? Uri.parse(gtfsBaseUrl);
-  return (name) async {
-    final response = await client.get(root.resolve(name));
+  var asked = 0;
+  return (name, {build}) async {
+    final query = build == null ? {'t': '${DateTime.now().millisecondsSinceEpoch}.${asked++}'} : {'v': build};
+    final response = await client.get(root.resolve(name).replace(queryParameters: query));
     if (response.statusCode != 200) {
       throw http.ClientException('HTTP ${response.statusCode}', response.request?.url);
     }
@@ -88,8 +95,25 @@ class GtfsRepository {
     }
   }
 
-  /// Saves a dataset that parsed correctly (called after the day was built from it).
-  Future<void> save(GtfsFiles files) async => cache?.write(files);
+  String? _savedBuiltAt;
+  Future<void> _writes = Future.value();
+
+  /// Saves a dataset that parsed correctly (called after a day was built from it). Each new date
+  /// builds a day, so a build is saved once per run, and writes wait for each other: two at once
+  /// would rename the same directories. A write that fails is tried again by the next call.
+  Future<void> save(GtfsFiles files) {
+    final cache = this.cache;
+    if (cache == null || files.builtAt == _savedBuiltAt) return _writes;
+    _savedBuiltAt = files.builtAt;
+    final write = _writes.then((_) => cache.write(files));
+    _writes = write.then(
+      (_) {},
+      onError: (Object _) {
+        if (_savedBuiltAt == files.builtAt) _savedBuiltAt = null;
+      },
+    );
+    return write;
+  }
 
   /// Null when the published build is [skipIfBuiltAt]. meta.json is read before and after the
   /// other files: a deploy in between (twice a week) would mix two builds, so it retries once.
@@ -99,9 +123,9 @@ class GtfsRepository {
       final builtAt = GtfsFiles.builtAtOf(meta);
       if (builtAt == skipIfBuiltAt) return null;
       final [network, timetable, shapes] = await Future.wait([
-        fetch('network.json'),
-        fetch('timetable.json'),
-        fetch('shapes.json'),
+        fetch('network.json', build: builtAt),
+        fetch('timetable.json', build: builtAt),
+        fetch('shapes.json', build: builtAt),
       ]);
       if (GtfsFiles.builtAtOf(await fetch('meta.json')) == builtAt) {
         return GtfsFiles(meta: meta, network: network, timetable: timetable, shapes: shapes);
