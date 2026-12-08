@@ -46,6 +46,7 @@ void main() {
     });
 
     test('tick reports a new service day after a long suspension', () {
+      // Real time is not capped: it follows the wall clock (see the manual-mode pause).
       // Suspended at 22:00 and resumed at 21:00 the next day: the time of day went down by
       // one hour only, but the timetable of the new service day is needed.
       var now = DateTime.utc(2026, 10, 12, 20);
@@ -103,10 +104,27 @@ void main() {
     });
 
     test('rolls over from 27:00 to 03:00', () {
-      clock.setTime(97195);
-      ms += 10000;
+      clock
+        ..setTime(97195)
+        ..setSpeed(10);
+      ms += 1000;
       expect(clock.tick(), isTrue);
       expect(clock.simTime, 10805);
+    });
+
+    test('pauses while ticks stop (a page over the map, the app in the background)', () {
+      // F4 review (Gemini #14): 30 s away at 60x jumped 30 minutes, and 40 minutes away
+      // jumped 40 hours with the date moving on by one day only.
+      clock
+        ..setTime(36000)
+        ..setSpeed(60);
+      ms += 30000;
+      expect(clock.tick(), isFalse);
+      expect(clock.simTime, 36000 + SimulationClock.maxManualStep * 60);
+      clock.setTime(97180); // 26:59:40: 40 minutes away move it 60 s, into the next day only
+      ms += 40 * 60000;
+      expect(clock.tick(), isTrue);
+      expect(clock.simTime, 97180 + SimulationClock.maxManualStep * 60 - (serviceDayEnd - serviceDayStart));
     });
 
     test('back to real time resets speed and playback', () {

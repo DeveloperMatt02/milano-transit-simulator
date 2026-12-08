@@ -21,6 +21,11 @@ class SimulationClock {
   final DateTime Function() _now;
   final double Function() _monotonicMs;
 
+  /// Longest wall-clock step a manual-mode tick takes, in seconds. When ticks stop (a page
+  /// over the map, the app in the background, a hidden browser tab) the simulation pauses
+  /// instead of jumping ahead by the time away times the speed. Real time is not capped.
+  static const maxManualStep = 1.0;
+
   bool isRealTime = true;
   bool isPlaying = true;
   double speed = 1;
@@ -90,7 +95,7 @@ class SimulationClock {
       return rolled;
     }
     if (isPlaying) {
-      final next = simTime + dt * speed;
+      final next = simTime + (dt < maxManualStep ? dt : maxManualStep) * speed;
       simTime = wrap(next);
       return next >= serviceDayEnd;
     }

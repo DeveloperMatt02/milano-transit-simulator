@@ -129,19 +129,34 @@ class LineRoutes {
 
   /// Seconds between vehicles around service time [t] in the main direction: the average gap
   /// between the passes within [window] around [t] when there are at least three, otherwise
-  /// the gap between the pass before [t] and the next one. Null outside the hours of service:
-  /// before the first pass, after the last, or in a gap longer than [maxGap] (a night line
-  /// during the day).
+  /// the gap around [t]. Null outside the hours of service: before the first pass, after the
+  /// last, or in a gap longer than [maxGap] (a night line during the day). The window only
+  /// counts the passes of the stretch of service [t] is in, never across such a gap.
   int? headway(num t, {int window = 3600, int maxGap = 7200}) {
     final p = _passes;
     if (p.isEmpty || t < p.first || t > p.last) return null;
-    final from = _lowerBound(p, t - window / 2);
-    final to = _lowerBound(p, t + window / 2);
-    if (to - from >= 3) return ((p[to - 1] - p[from]) / (to - from - 1)).round();
+    // The gap around t: between the passes either side, or after the pass at t itself.
     final next = _lowerBound(p, t);
-    if (next == 0 || next == p.length) return null;
-    final gap = p[next] - p[next - 1];
-    return gap > maxGap ? null : gap;
+    final int around;
+    if (p[next] == t) {
+      if (p.length == 1) return null;
+      around = next + 1 < p.length ? p[next + 1] - p[next] : p[next] - p[next - 1];
+    } else {
+      around = p[next] - p[next - 1];
+    }
+    if (around > maxGap) return null;
+    // The stretch of service around t, then the passes of it within the window.
+    var first = next < p.length && p[next] == t ? next : next - 1;
+    var last = first;
+    while (first > 0 && p[first] - p[first - 1] <= maxGap && p[first - 1] >= t - window / 2) {
+      first--;
+    }
+    while (last + 1 < p.length && p[last + 1] - p[last] <= maxGap && p[last + 1] < t + window / 2) {
+      last++;
+    }
+    if (p[first] < t - window / 2) first++;
+    final count = last - first + 1;
+    return count >= 3 ? ((p[last] - p[first]) / (count - 1)).round() : around;
   }
 }
 

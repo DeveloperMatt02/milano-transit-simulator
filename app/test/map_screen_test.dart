@@ -335,8 +335,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('60×').last);
     await tester.pump(const Duration(milliseconds: 500));
-    monotonic += 10000; // ten seconds at 60×: ten minutes
-    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 10; i++) {
+      monotonic += 1000; // ten seconds at 60×, one frame a second: ten minutes
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('07:40:00'), findsOneWidget);
 
     await tester.tap(find.byType(Switch));

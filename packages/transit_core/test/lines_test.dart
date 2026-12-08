@@ -87,6 +87,21 @@ void main() {
       expect(night.headway(8 * 3600, maxGap: 30 * 3600), 24 * 3600);
     });
 
+    test('no headway in a long gap even with three passes in the window, and one at the first pass', () {
+      // F4 review (Gemini #4). Passes (at m, the middle stop) at 03:15, 03:25, 03:35, then 23:30.
+      final gap = LineRoutes.fromTrips('X', [
+        for (final start in const [11580, 12180, 12780, 84480]) _trip('g$start', const ['n', 'm', 'c'], start),
+      ], _places());
+      expect(gap.headway(12600), 600); // 03:30, in service
+      expect(gap.headway(13200), isNull); // 03:40: the next vehicle is at 23:30
+      expect(gap.headway(83400), isNull); // 23:10
+      // Every 40 minutes from 06:00: at 06:00 itself the line runs.
+      final sparse = LineRoutes.fromTrips('X', [
+        for (var k = 0; k < 3; k++) _trip('s$k', const ['n', 'm', 'c'], _h6 - 120 + k * 2400),
+      ], _places());
+      expect(sparse.headway(_h6), 2400);
+    });
+
     test('a line without trips', () {
       final none = LineRoutes.fromTrips('Z', _day(), _places());
       expect(none.isEmpty, isTrue);
