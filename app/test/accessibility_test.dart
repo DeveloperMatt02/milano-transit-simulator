@@ -62,6 +62,25 @@ Rect _shown(WidgetTester tester, Type panel) =>
 final _mapSurface = find.byWidgetPredicate((w) => w is ColoredBox && w.color == const Color(0xFFE8E8E8));
 
 void main() {
+  group('reduced motion', () {
+    for (final reduce in [false, true]) {
+      testWidgets('the camera ${reduce ? 'jumps' : 'flies'} to a searched station and a shown line', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduce);
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        final map = await _pumpApp(tester);
+        final container = ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+        container.read(selectionProvider.notifier).select(const StationSelection('duomo', focus: true));
+        await _frames(tester);
+        expect(map.focuses, hasLength(1));
+        container.read(selectionProvider.notifier).select(null);
+        container.read(shownLineProvider.notifier).show('M2');
+        await _frames(tester, 14); // past the wait after the camera move
+        expect(map.fits, hasLength(1));
+        expect(map.animated, [!reduce, !reduce]);
+      });
+    }
+  });
+
   group('panels on the map', () {
     for (final (name, size, scale) in [
       ('a phone with text at 200%', const Size(360, 740), 2.0),

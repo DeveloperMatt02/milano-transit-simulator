@@ -20,8 +20,9 @@ abstract interface class TransitMapController {
 
   /// Moves the camera so that ([lat], [lon]) shows at [offset] pixels from the centre of the
   /// view (the centre of the area the panels leave free), at the current zoom or, if it is
-  /// lower, at [zoom] (the camera never zooms out to focus).
-  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero});
+  /// lower, at [zoom] (the camera never zooms out to focus). It flies there, or jumps when
+  /// [animate] is false (the system asks for reduced motion).
+  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero, bool animate = true});
 
   /// Rings the selected station or stop (surface stops are not drawn otherwise); null clears it.
   Future<void> markPlace(double? lat, double? lon);
@@ -30,8 +31,8 @@ abstract interface class TransitMapController {
   Future<void> showLine({required Json routes, required Json stops});
 
   /// Moves the camera so that [bounds] fit the view less [padding] (the panels, in logical
-  /// pixels).
-  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero});
+  /// pixels); a jump instead of a flight when [animate] is false.
+  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero, bool animate = true});
 }
 
 /// What a tap on the map hit: stations and vehicles near the finger, or nothing.

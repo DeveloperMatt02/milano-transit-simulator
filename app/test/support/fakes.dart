@@ -20,11 +20,17 @@ class FakeMap implements TransitMapController {
   /// Camera fits asked by the app.
   final fits = <(GeoBounds, EdgeInsets)>[];
 
+  /// For each focus and fit, in order: whether the camera was to fly (false: jump).
+  final animated = <bool>[];
+
   @override
   Future<void> showLine({required Json routes, required Json stops}) async => lines.add((routes: routes, stops: stops));
 
   @override
-  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero}) async => fits.add((bounds, padding));
+  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero, bool animate = true}) async {
+    fits.add((bounds, padding));
+    animated.add(animate);
+  }
 
   @override
   Future<void> showNetwork({required Json lines, required Json stations}) async => networks.add(lines);
@@ -33,8 +39,10 @@ class FakeMap implements TransitMapController {
   Future<void> setVehicles(Json collection) async => vehicles.add(collection);
 
   @override
-  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero}) async =>
-      focuses.add((lat, lon, zoom, offset));
+  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero, bool animate = true}) async {
+    focuses.add((lat, lon, zoom, offset));
+    animated.add(animate);
+  }
 
   @override
   Future<void> markPlace(double? lat, double? lon) async => marks.add(lat == null || lon == null ? null : (lat, lon));

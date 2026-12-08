@@ -308,16 +308,22 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
   }
 
   @override
-  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero}) async {
+  Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero, bool animate = true}) async {
     final map = _map;
     if (map == null) return;
     final current = map.cameraPosition?.zoom ?? _camera.zoom;
     final z = zoom == null ? current : max(zoom, current);
     final (centreLat, centreLon) = centreShowingAt(lat, lon, z, offset);
-    await map.animateCamera(
-      CameraUpdate.newLatLngZoom(LatLng(centreLat, centreLon), z),
-      duration: const Duration(milliseconds: 600),
-    );
+    await _move(map, CameraUpdate.newLatLngZoom(LatLng(centreLat, centreLon), z), animate: animate);
+  }
+
+  /// A 600 ms flight, or a jump under reduced motion.
+  static Future<void> _move(MapLibreMapController map, CameraUpdate update, {required bool animate}) async {
+    if (animate) {
+      await map.animateCamera(update, duration: const Duration(milliseconds: 600));
+    } else {
+      await map.moveCamera(update);
+    }
   }
 
   @override
@@ -350,10 +356,11 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
   }
 
   @override
-  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero}) async {
+  Future<void> fitBounds(GeoBounds bounds, {EdgeInsets padding = EdgeInsets.zero, bool animate = true}) async {
     final map = _map;
     if (map == null) return;
-    await map.animateCamera(
+    await _move(
+      map,
       CameraUpdate.newLatLngBounds(
         LatLngBounds(southwest: LatLng(bounds.south, bounds.west), northeast: LatLng(bounds.north, bounds.east)),
         left: padding.left,
@@ -361,7 +368,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
         right: padding.right,
         bottom: padding.bottom,
       ),
-      duration: const Duration(milliseconds: 600),
+      animate: animate,
     );
   }
 

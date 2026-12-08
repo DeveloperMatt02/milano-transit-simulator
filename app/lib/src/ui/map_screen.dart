@@ -120,9 +120,13 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _movedAt = null;
   }
 
+  /// The system asks for reduced motion (Remove animations on Android, Reduce Motion on iOS,
+  /// prefers-reduced-motion on the web): the camera jumps instead of flying.
+  bool _reduceMotion = false;
+
   void _focus(TransitMapController map, double lat, double lon, {double? zoom, required Offset offset}) {
     _movedAt = _now;
-    unawaited(map.focus(lat, lon, zoom: zoom, offset: offset));
+    unawaited(map.focus(lat, lon, zoom: zoom, offset: offset, animate: !_reduceMotion));
   }
 
   void _onTap(MapHit hit) {
@@ -213,7 +217,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
         ? EdgeInsets.only(top: _rectOf(_topPanelKey)?.bottom ?? 0)
         : EdgeInsets.zero;
     final padding = fitPadding(_covered(details: true) + panel + const EdgeInsets.all(32), _mapSize);
-    unawaited(map.fitBounds(bounds, padding: padding));
+    unawaited(map.fitBounds(bounds, padding: padding, animate: !_reduceMotion));
   }
 
   /// Every frame: advance the clock, follow the service date, push the positions.
@@ -317,6 +321,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final selected = ref.watch(selectionProvider) != null;
     final shown = ref.watch(shownLineProvider);
     _mapSize = MediaQuery.sizeOf(context);
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A dialog, menu or page over the map (date picker, speed menu, search, lines, settings).
     final routeAbove = !(ModalRoute.isCurrentOf(context) ?? true);
     return PopScope(
