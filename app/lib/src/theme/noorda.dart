@@ -148,12 +148,13 @@ ThemeData noordaTheme(Brightness brightness) {
   final p = brightness == Brightness.dark ? noordaDark : noordaLight;
   final scheme = ColorScheme(
     brightness: brightness,
+    // On the dark accent white is 3.3:1: the panel's near black is 5.3:1 (date picker, switches).
     primary: p.accent,
-    onPrimary: const Color(0xFFFFFFFF),
+    onPrimary: brightness == Brightness.dark ? p.panel : const Color(0xFFFFFFFF),
     secondary: p.focus,
     onSecondary: brightness == Brightness.dark ? p.panel : const Color(0xFFFFFFFF),
     error: p.accent,
-    onError: const Color(0xFFFFFFFF),
+    onError: brightness == Brightness.dark ? p.panel : const Color(0xFFFFFFFF),
     surface: p.panel,
     onSurface: p.fg,
     onSurfaceVariant: p.fg2,

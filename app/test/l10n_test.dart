@@ -47,6 +47,15 @@ void main() {
 
   test('ADR 0006 notices are the decided wording', () {
     expect(
+      en['noticeAppEstimated'],
+      'Official timetable not available: every line shows estimated times (winter 2024-25 service levels).',
+    );
+    expect(
+      it['noticeLineEstimated'],
+      "Orari stimati: l'orario ufficiale ATM non copre questa linea oggi. "
+      "Passaggi calcolati dalle frequenze dell'orario invernale 2024-25.",
+    );
+    expect(
       it['noticeAppEstimated'],
       'Orari ufficiali non disponibili: tutte le linee mostrano orari stimati '
       "(frequenze dell'orario invernale 2024-25).",

@@ -42,81 +42,86 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l.linesOpen)),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: l.linesSearchPlaceholder,
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-              textInputAction: TextInputAction.search,
-              onChanged: (text) => setState(() => _query = text),
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
-              children: [
-                for (final (mode, label) in [
-                  (null, l.filterAll),
-                  (TransitMode.metro, l.filterMetro),
-                  (TransitMode.tram, l.filterTram),
-                  (TransitMode.trolleybus, l.filterFilobus),
-                  (TransitMode.bus, l.filterBus),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ChoiceChip(
-                      side: chipFocusRing(context),
-                      label: Text(label),
-                      selected: _mode == mode,
-                      onSelected: (_) => setState(() => _mode = mode),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (day != null && !day.schedule.feedCoversDate)
+      // Held sideways, clear of a camera cutout on either side.
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                l.noticeAppEstimated,
-                style: TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: l.linesSearchPlaceholder,
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                textInputAction: TextInputAction.search,
+                onChanged: (text) => setState(() => _query = text),
               ),
             ),
-          Divider(height: 1, color: p.hair),
-          Expanded(
-            child: day == null
-                ? const Center(child: CircularProgressIndicator())
-                : lines.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(l.linesNone, style: TextStyle(color: p.fg2)),
-                  )
-                : ListView.separated(
-                    itemCount: lines.length,
-                    separatorBuilder: (_, _) => Divider(height: 1, color: p.hair),
-                    itemBuilder: (context, i) => _LineRow(
-                      line: lines[i],
-                      running: counts[lines[i].id] ?? 0,
-                      // Per line only while the official timetable is valid: otherwise the
-                      // app-wide notice above covers every line (ADR 0006).
-                      estimated: day.schedule.feedCoversDate && lines[i].source == TimetableSource.synthetic,
-                      selected: lines[i].id == shown,
-                      onTap: () {
-                        ref.read(shownLineProvider.notifier).show(lines[i].id);
-                        context.go('/');
-                      },
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: [
+                  for (final (mode, label) in [
+                    (null, l.filterAll),
+                    (TransitMode.metro, l.filterMetro),
+                    (TransitMode.tram, l.filterTram),
+                    (TransitMode.trolleybus, l.filterFilobus),
+                    (TransitMode.bus, l.filterBus),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ChoiceChip(
+                        side: chipFocusRing(context),
+                        label: Text(label),
+                        selected: _mode == mode,
+                        onSelected: (_) => setState(() => _mode = mode),
+                      ),
                     ),
-                  ),
-          ),
-        ],
+                ],
+              ),
+            ),
+            if (day != null && !day.schedule.feedCoversDate)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  l.noticeAppEstimated,
+                  style: TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn),
+                ),
+              ),
+            Divider(height: 1, color: p.hair),
+            Expanded(
+              child: day == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : lines.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(l.linesNone, style: TextStyle(color: p.fg2)),
+                    )
+                  : ListView.separated(
+                      itemCount: lines.length,
+                      separatorBuilder: (_, _) => Divider(height: 1, color: p.hair),
+                      itemBuilder: (context, i) => _LineRow(
+                        line: lines[i],
+                        running: counts[lines[i].id] ?? 0,
+                        // Per line only while the official timetable is valid: otherwise the
+                        // app-wide notice above covers every line (ADR 0006).
+                        estimated: day.schedule.feedCoversDate && lines[i].source == TimetableSource.synthetic,
+                        selected: lines[i].id == shown,
+                        onTap: () {
+                          ref.read(shownLineProvider.notifier).show(lines[i].id);
+                          context.go('/');
+                        },
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

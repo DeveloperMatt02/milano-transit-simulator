@@ -353,6 +353,33 @@ void main() {
     });
   });
 
+  group('time travel bar', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    ProviderContainer container(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+
+    testWidgets('the calendar opens on a date the clock carried past its range', (tester) async {
+      // F4 review (Gemini #5): 60 days ahead, past 03:00 the clock moves to day 61, and the
+      // date picker asserted that its initial date was out of range.
+      await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), simulation: true);
+      container(tester).read(simControlsProvider.notifier).setDate(CivilDate(2027, 2, 8));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip(en.timeTravelPickDate));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    testWidgets('the slider dragged to its right end stays at the end of the service day', (tester) async {
+      // F4 review (Gemini #8): rounding to 30 s reached 27:00, which wraps to 03:00.
+      await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), simulation: true);
+      await tester.drag(find.byType(Slider), const Offset(3000, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(container(tester).read(clockProvider).simTime, greaterThan(serviceDayEnd - 120));
+    });
+  });
+
   testWidgets('time travel: real time off, next Saturday, a scenario, 60×, back to real time', (tester) async {
     tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
@@ -507,6 +534,18 @@ void main() {
       expect(
         find.text('Estimated times on M1: the official timetable does not cover this line today.'),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('a metro line shown: the other metro lines fade', (tester) async {
+      // F4 review (Gemini #20): the fixture dataset draws M1 only, so the test above cannot
+      // see the others fade. Without a dataset all five are drawn.
+      final map = await phone(tester);
+      container(tester).read(shownLineProvider.notifier).show('M1');
+      await settle(tester);
+      expect(
+        {for (final f in features(map.networks.last)) prop(f, 'l'): prop(f, 'o')},
+        {'M1': 1.0, 'M2': 0.3, 'M3': 0.3, 'M4': 0.3, 'M5': 0.3},
       );
     });
 

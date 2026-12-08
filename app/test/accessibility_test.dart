@@ -14,6 +14,7 @@ import 'package:milano_transit/src/state/providers.dart';
 import 'package:milano_transit/src/router.dart';
 import 'package:milano_transit/src/ui/departure_board.dart';
 import 'package:milano_transit/src/ui/detail_sheet.dart';
+import 'package:milano_transit/src/ui/line_details.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:milano_transit/src/ui/timeline_bar.dart';
 import 'package:transit_core/transit_core.dart';
@@ -81,10 +82,12 @@ String _vehicleOf(WidgetTester tester, String line) {
 /// Contrast is measured on the rendered pixels, taking the most frequent light and dark
 /// colours: the test font draws every glyph as a solid box, so this measures the colours the
 /// app sets (with the bundled fonts the anti-aliased edges of small text would win instead).
-Future<void> _meetsGuidelines(WidgetTester tester, String where) async {
+///
+/// [tapTargets] false for Material's own date picker: at 360 dp its day cells are 43 dp wide,
+/// set by Flutter, not by the app. Its labels and contrast (the app's colours) are checked.
+Future<void> _meetsGuidelines(WidgetTester tester, String where, {bool tapTargets = true}) async {
   for (final guideline in [
-    androidTapTargetGuideline,
-    iOSTapTargetGuideline,
+    if (tapTargets) ...[androidTapTargetGuideline, iOSTapTargetGuideline],
     labeledTapTargetGuideline,
     textContrastGuideline,
   ]) {
@@ -106,6 +109,7 @@ void main() {
       (ThemeMode.light, 'en', const Size(360, 740), 1.0),
       (ThemeMode.dark, 'it', const Size(360, 740), 2.0),
       (ThemeMode.light, 'it', const Size(1280, 800), 1.0),
+      (ThemeMode.light, 'en', const Size(740, 360), 1.0),
       (ThemeMode.dark, 'en', const Size(1280, 800), 1.5),
     ]) {
       testWidgets('every screen, ${theme.name} theme, $language, $size, text ×$scale', (tester) async {
@@ -116,6 +120,11 @@ void main() {
         c.read(localeProvider.notifier).set(Locale(language));
         await _frames(tester);
         await _meetsGuidelines(tester, 'map');
+        await tester.tap(find.byTooltip(language == 'it' ? 'Scegli una data' : en.timeTravelPickDate));
+        await _frames(tester);
+        await _meetsGuidelines(tester, 'date picker', tapTargets: false);
+        await tester.tapAt(Offset.zero); // outside the dialog: closes it
+        await _frames(tester);
         _select(tester, const StationSelection('duomo'));
         await _frames(tester);
         await _meetsGuidelines(tester, 'station');
@@ -151,6 +160,17 @@ void main() {
   });
 
   group('screen readers and keyboards', () {
+    testWidgets('a line is named once: its badge is not read before its name', (tester) async {
+      // F4 review (Gemini #17): "90" then "Line 90" in the line details and in the chip.
+      final semantics = tester.ensureSemantics();
+      await _pumpApp(tester, size: const Size(412, 892));
+      _container(tester).read(shownLineProvider.notifier).show('90');
+      await _frames(tester, 4);
+      expect(find.bySemanticsLabel(RegExp(r'^90$')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^90\n')), findsNothing);
+      semantics.dispose();
+    });
+
     testWidgets('a line lists its vehicles running; a row opens and follows the vehicle', (tester) async {
       await _pumpApp(tester);
       _container(tester).read(shownLineProvider.notifier).show('M1');
@@ -198,6 +218,49 @@ void main() {
       expect(tester.getSemantics(find.byType(StatusPanel)).getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
       expect(find.bySemanticsLabel(en.mapLabel), findsOneWidget);
       semantics.dispose();
+    });
+  });
+
+  group('details', () {
+    for (final size in [const Size(412, 892), const Size(1280, 800)]) {
+      testWidgets('another selection opens at the top of the details, $size', (tester) async {
+        // F4 review (Gemini #16): the scroll position was kept from the previous details.
+        await _pumpApp(tester, size: size);
+        _container(tester).read(shownLineProvider.notifier).show('90');
+        await _frames(tester, 4);
+        Finder scrollable(Type details) =>
+            find.ancestor(of: find.byType(details), matching: find.byType(Scrollable)).first;
+        double scrolled(Type details) => tester.state<ScrollableState>(scrollable(details)).position.pixels;
+        // On a phone the first drag opens the sheet to its full height, the second scrolls it.
+        for (var i = 0; i < 2; i++) {
+          await tester.drag(scrollable(LineDetails), const Offset(0, -3000));
+          await _frames(tester);
+        }
+        expect(scrolled(LineDetails), greaterThan(0));
+        _select(tester, const StationSelection('duomo'));
+        await _frames(tester);
+        expect(scrolled(StationDetails), 0);
+      });
+    }
+
+    testWidgets('on a phone the sheet keeps its end clear of the system bar', (tester) async {
+      // F4 review (Gemini #18).
+      tester.view.padding = const FakeViewPadding(bottom: 40);
+      await _pumpApp(tester, size: const Size(412, 892));
+      _select(tester, const StationSelection('duomo'));
+      await _frames(tester);
+      final scroll = tester.widget<SingleChildScrollView>(
+        find.ancestor(of: find.byType(StationDetails), matching: find.byType(SingleChildScrollView)).first,
+      );
+      expect(scroll.padding!.resolve(TextDirection.ltr).bottom, greaterThanOrEqualTo(16 + 40));
+    });
+
+    testWidgets('the lines list keeps its search and filters clear of a side cutout', (tester) async {
+      tester.view.padding = const FakeViewPadding(left: 48);
+      await _pumpApp(tester, size: const Size(892, 412));
+      _container(tester).read(routerProvider).go(linesPath);
+      await _frames(tester);
+      expect(_rect(tester, find.byType(TextField)).left, greaterThanOrEqualTo(48));
     });
   });
 

@@ -45,6 +45,20 @@ void main() {
     }
   });
 
+  test('text on the accent in Material widgets (date picker, switches) meets WCAG AA', () {
+    // F4 review (Gemini #13): white on the dark theme's accent is 3.29:1.
+    for (final brightness in Brightness.values) {
+      final s = noordaTheme(brightness).colorScheme;
+      for (final (name, on, color) in [
+        ('onPrimary', s.onPrimary, s.primary),
+        ('onSecondary', s.onSecondary, s.secondary),
+        ('onError', s.onError, s.error),
+      ]) {
+        expect(contrastRatio(on, color), greaterThanOrEqualTo(4.5), reason: '$brightness $name');
+      }
+    }
+  });
+
   test('cssHex and contrastRatio', () {
     expect(cssHex(const Color(0xFFE2231A)), '#E2231A');
     expect(cssHex(const Color(0x80010203)), '#010203');

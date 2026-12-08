@@ -84,7 +84,12 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
                 child: SizedBox(
                   width: sidePanelWidth,
                   child: _Panel(
-                    child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: content),
+                    // Keyed by the selection: other details open at their top.
+                    child: SingleChildScrollView(
+                      key: ValueKey(selection),
+                      padding: const EdgeInsets.all(16),
+                      child: content,
+                    ),
                   ),
                 ),
               ),
@@ -96,7 +101,9 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
             if (n.extent <= _closeAt + 0.01) _close();
             return false;
           },
+          // Keyed by the selection: other details open at their top, at half height.
           child: DraggableScrollableSheet(
+            key: ValueKey(selection),
             initialChildSize: 0.45,
             minChildSize: _closeAt,
             maxChildSize: 0.92,
@@ -105,7 +112,8 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
             builder: (context, scroll) => _Panel(
               child: SingleChildScrollView(
                 controller: scroll,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                // Above the gesture bar or home indicator once scrolled to the end.
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(context).bottom),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const _Handle(), content]),
               ),
             ),
@@ -270,7 +278,13 @@ class VehicleDetails extends ConsumerWidget {
     for (final candidate in day?.engine.activeVehicles(now) ?? const <VehicleState>[]) {
       if (candidate.tripId == tripId) v = candidate;
     }
-    if (day == null || v == null) return const SizedBox(height: 120); // closing: the trip has ended
+    if (day == null) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (v == null) return const SizedBox(height: 120); // closing: the trip has ended
     final trip = v.trip;
     final places = day.engine.places;
     String name(String id) => places[id]?.name ?? id;

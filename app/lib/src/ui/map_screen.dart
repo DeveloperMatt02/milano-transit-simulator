@@ -624,7 +624,7 @@ class _ShownLineChip extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      LineBadge(lineId, mode: mode, size: 24),
+                      ExcludeSemantics(child: LineBadge(lineId, mode: mode, size: 24)), // named next
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(

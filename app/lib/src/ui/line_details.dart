@@ -82,7 +82,8 @@ class LineDetails extends ConsumerWidget {
       children: [
         Row(
           children: [
-            LineBadge(lineId, mode: mode, size: 30),
+            // The name follows: the badge would make screen readers say the line twice.
+            ExcludeSemantics(child: LineBadge(lineId, mode: mode, size: 30)),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -188,14 +189,17 @@ class LineDetails extends ConsumerWidget {
               ),
             ),
         ],
-        const SizedBox(height: 14),
-        Text(mode == TransitMode.metro ? l.panelStationsList : l.panelStopsList, style: label),
-        const SizedBox(height: 4),
-        if (routes.isEmpty && (info?.hasTimetable ?? true))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(l.lineNoTrips, style: TextStyle(fontSize: 14, color: p.fg2)),
-          ),
+        // No timetable at all: the notice above says so, and there are no stops to list.
+        if (info?.hasTimetable ?? true) ...[
+          const SizedBox(height: 14),
+          Text(mode == TransitMode.metro ? l.panelStationsList : l.panelStopsList, style: label),
+          const SizedBox(height: 4),
+          if (routes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(l.lineNoTrips, style: TextStyle(fontSize: 14, color: p.fg2)),
+            ),
+        ],
         for (final stop in routes.stops)
           row(
             onTap: () => ref.read(selectionProvider.notifier).select(StationSelection(stop)),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transit_core/transit_core.dart';
@@ -77,11 +79,16 @@ class TimelineBar extends ConsumerWidget {
                   icon: const Icon(Icons.calendar_month),
                   onPressed: () async {
                     DateTime asDate(CivilDate d) => DateTime(d.year, d.month, d.day);
+                    // A week back to two months ahead, widened to the date shown: the clock can
+                    // carry a picked date past either end (03:00 at 60×, or a day passing).
+                    final first = asDate(today.addDays(-7));
+                    final last = asDate(today.addDays(60));
+                    final shown = asDate(date);
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: asDate(date),
-                      firstDate: asDate(today.addDays(-7)),
-                      lastDate: asDate(today.addDays(60)),
+                      initialDate: shown,
+                      firstDate: shown.isBefore(first) ? shown : first,
+                      lastDate: shown.isAfter(last) ? shown : last,
                     );
                     if (picked != null) notifier.setDate(CivilDate(picked.year, picked.month, picked.day));
                   },
@@ -112,7 +119,8 @@ class TimelineBar extends ConsumerWidget {
                     semanticFormatterCallback: (v) => formatClock(v, withSeconds: false),
                     label: l.timelineLabel,
                     activeColor: p.accent,
-                    onChanged: (v) => notifier.setTime((v / 30).round() * 30),
+                    // Steps of 30 s, the last at 02:59:30: 27:00 would wrap to 03:00.
+                    onChanged: (v) => notifier.setTime(math.min((v / 30).round() * 30, serviceDayEnd - 30)),
                   ),
                 ),
                 ExcludeSemantics(
