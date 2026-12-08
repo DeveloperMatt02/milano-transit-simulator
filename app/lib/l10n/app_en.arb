@@ -504,6 +504,10 @@
   "@mapLabel": {
     "description": "Screen readers: the map, which they cannot explore."
   },
+  "mapUnavailable": "The map cannot be shown: this browser has WebGL turned off or does not support it. Lines, departure boards and search still work.",
+  "@mapUnavailable": {
+    "description": "Web only: shown instead of the map when the browser has no WebGL."
+  },
   "noticeAppEstimated": "Official timetable not available: every line shows estimated times (winter 2024-25 service levels).",
   "@noticeAppEstimated": {
     "description": "ADR 0006: no valid feed, every line estimated"

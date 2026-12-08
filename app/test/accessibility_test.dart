@@ -23,7 +23,12 @@ import 'support/files.dart';
 final en = lookupAppLocalizations(const Locale('en'));
 
 /// The app in time travel (both panels on the map) on a weekday morning, without a dataset.
-Future<FakeMap> _pumpApp(WidgetTester tester, {Size size = const Size(360, 740), double textScale = 1}) async {
+Future<FakeMap> _pumpApp(
+  WidgetTester tester, {
+  Size size = const Size(360, 740),
+  double textScale = 1,
+  bool mapAvailable = true,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -40,6 +45,7 @@ Future<FakeMap> _pumpApp(WidgetTester tester, {Size size = const Size(360, 740),
         gtfsLoadProvider.overrideWithValue(const AsyncData(GtfsLoad(null, GtfsOrigin.none))),
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
         transitMapBuilderProvider.overrideWithValue(map.builder),
+        mapAvailableProvider.overrideWithValue(mapAvailable),
         startInSimulationProvider.overrideWithValue(true),
       ],
       child: const MilanoTransitApp(),
@@ -127,6 +133,20 @@ void main() {
         semantics.dispose();
       });
     }
+  });
+
+  testWidgets('without WebGL a message replaces the map, and boards, lines and search still work', (tester) async {
+    final map = await _pumpApp(tester, mapAvailable: false);
+    expect(find.text(en.mapUnavailable), findsOneWidget);
+    expect(map.tap, isNull); // the map was never built
+    expect(find.byType(StatusPanel), findsOneWidget);
+    expect(find.byTooltip(en.searchOpen), findsOneWidget);
+    _select(tester, const StationSelection('duomo'));
+    await _frames(tester);
+    expect(find.byType(DepartureBoard), findsOneWidget);
+    _container(tester).read(shownLineProvider.notifier).show('M1');
+    await _frames(tester);
+    expect(find.text(en.panelVehiclesList), findsOneWidget);
   });
 
   group('screen readers and keyboards', () {

@@ -9,6 +9,7 @@ import 'package:transit_core/transit_core.dart';
 import 'geojson.dart';
 import 'maplibre_transit_map.dart';
 import 'vehicle_feed.dart';
+import 'webgl_stub.dart' if (dart.library.js_interop) 'webgl_web.dart';
 
 /// What the app asks of the map once it is ready.
 abstract interface class TransitMapController {
@@ -64,6 +65,9 @@ typedef TransitMapBuilder = Widget Function({
   required void Function(GeoBounds bounds, {bool moving}) onBounds,
   required void Function(MapHit hit) onTap,
 });
+
+/// Whether the map can be drawn: on the web it needs WebGL (checked once, at start).
+final mapAvailableProvider = Provider<bool>((ref) => webGlAvailable());
 
 /// Milan, as in the Lite app.
 const milanLat = 45.4642;

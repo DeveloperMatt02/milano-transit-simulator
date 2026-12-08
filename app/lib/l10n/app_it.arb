@@ -115,6 +115,7 @@
   "statusFailed": "Non è stato possibile caricare l'orario. Nuovo tentativo tra poco.",
   "statusSimulated": "Posizioni simulate, non in tempo reale",
   "mapLabel": "Mappa dei trasporti di Milano. Linee, fermate e mezzi si raggiungono anche da Linee e Cerca.",
+  "mapUnavailable": "La mappa non si può mostrare: questo browser ha WebGL disattivato o non lo supporta. Linee, tabelloni e ricerca funzionano comunque.",
   "noticeAppEstimated": "Orari ufficiali non disponibili: tutte le linee mostrano orari stimati (frequenze dell'orario invernale 2024-25).",
   "noticeLineEstimated": "Orari stimati: l'orario ufficiale ATM non copre questa linea oggi. Passaggi calcolati dalle frequenze dell'orario invernale 2024-25.",
   "noticeLinesEstimated": "{count, plural, =1{Orari stimati su {lines}: l'orario ufficiale ATM non copre questa linea oggi.} other{Orari stimati su {lines}: l'orario ufficiale ATM non copre queste linee oggi.}}",

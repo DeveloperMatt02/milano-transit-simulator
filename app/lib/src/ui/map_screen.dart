@@ -341,11 +341,13 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
           children: [
             // Screen readers cannot explore the map: its label says where else to go.
             Positioned.fill(
-              child: Semantics(
-                container: true,
-                label: AppLocalizations.of(context).mapLabel,
-                child: buildMap(onReady: _onReady, onBounds: _onBounds, onTap: _onTap),
-              ),
+              child: ref.watch(mapAvailableProvider)
+                  ? Semantics(
+                      container: true,
+                      label: AppLocalizations.of(context).mapLabel,
+                      child: buildMap(onReady: _onReady, onBounds: _onBounds, onTap: _onTap),
+                    )
+                  : const _NoMap(),
             ),
             // On the web (and iOS) the map is a platform view under Flutter's drawing: clicks,
             // drags and the wheel over a panel or a dialog would reach it too. Each panel sits on
@@ -503,6 +505,33 @@ Future<void> _openSearch(BuildContext context, WidgetRef ref, ServiceDay day) as
     delegate: PlaceSearchDelegate(index: index, lineModes: day.lineModes, l10n: l10n),
   );
   if (id != null) ref.read(selectionProvider.notifier).select(StationSelection(id, focus: true));
+}
+
+/// In place of the map when the browser has no WebGL: says so, and what still works. The panels
+/// stay on top of it.
+class _NoMap extends StatelessWidget {
+  const _NoMap();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    return ColoredBox(
+      color: p.surface2,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Text(
+              AppLocalizations.of(context).mapUnavailable,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600, color: p.fg2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The line shown on the map, under the status panel: a tap reopens its details, the cross

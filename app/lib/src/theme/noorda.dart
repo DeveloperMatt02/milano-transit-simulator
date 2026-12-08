@@ -162,10 +162,34 @@ ThemeData noordaTheme(Brightness brightness) {
     outlineVariant: p.hair,
   );
   final base = ThemeData(colorScheme: scheme, fontFamily: fontArchivo, useMaterial3: true);
+  // Keyboard focus as on the Lite app (`:focus-visible { outline: 2px solid var(--focus) }`): a
+  // 2 px ring in the focus blue on icon buttons (chips: [chipFocusRing]), a stronger focus tint
+  // on the rest (rows, switches, radios, the slider). Material's default is a faint grey layer.
+  final ring = BorderSide(color: p.focus, width: 2);
+  final focusTint = p.focus.withValues(alpha: 0.24);
+  WidgetStateProperty<Color?> focusOverlay() =>
+      WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.focused) ? focusTint : null);
   return base.copyWith(
     extensions: [p],
-    focusColor: p.focus.withValues(alpha: 0.24),
+    focusColor: focusTint,
     textTheme: base.textTheme.apply(bodyColor: p.fg, displayColor: p.fg),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.focused) ? ring : null),
+      ),
+    ),
+    switchTheme: SwitchThemeData(overlayColor: focusOverlay()),
+    radioTheme: RadioThemeData(overlayColor: focusOverlay()),
+    sliderTheme: SliderThemeData(overlayColor: focusTint),
+  );
+}
+
+/// The keyboard focus ring of a chip (as [noordaTheme]'s on icon buttons), set on each chip:
+/// Flutter cannot interpolate a chip theme border that is only there when focused.
+WidgetStateBorderSide chipFocusRing(BuildContext context) {
+  final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+  return WidgetStateBorderSide.resolveWith(
+    (states) => states.contains(WidgetState.focused) ? BorderSide(color: p.focus, width: 2) : null,
   );
 }
 

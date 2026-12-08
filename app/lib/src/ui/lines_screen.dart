@@ -73,6 +73,7 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
+                      side: chipFocusRing(context),
                       label: Text(label),
                       selected: _mode == mode,
                       onSelected: (_) => setState(() => _mode = mode),

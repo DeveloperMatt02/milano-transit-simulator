@@ -59,4 +59,31 @@ void main() {
       expect(theme.textTheme.bodyMedium?.fontFamily, fontArchivo);
     }
   });
+
+  test('keyboard focus: a 2 px ring in the focus blue on icon buttons and chips, as on the Lite app', () {
+    for (final brightness in Brightness.values) {
+      final theme = noordaTheme(brightness);
+      final p = theme.extension<TransitPalette>()!;
+      final side = theme.iconButtonTheme.style!.side!;
+      expect(side.resolve({WidgetState.focused}), BorderSide(color: p.focus, width: 2));
+      expect(side.resolve({}), isNull); // Material's own look otherwise
+    }
+  });
+
+  testWidgets('chip focus ring only when focused', (tester) async {
+    late WidgetStateBorderSide ring;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: noordaTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) {
+            ring = chipFocusRing(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(ring.resolve({WidgetState.focused}), BorderSide(color: noordaDark.focus, width: 2));
+    expect(ring.resolve({WidgetState.selected}), isNull);
+  });
 }

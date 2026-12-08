@@ -29,8 +29,12 @@ class TimelineBar extends ConsumerWidget {
     // A chip is one line high (Material measures its label unwrapped): when large text makes a
     // label wider than the bar, the label shrinks to fit instead of fading out.
     Widget chipLabel(String text) => FittedBox(fit: BoxFit.scaleDown, child: Text(text));
-    Widget dateChip(String label, CivilDate value) =>
-        ChoiceChip(label: chipLabel(label), selected: value == date, onSelected: (_) => notifier.setDate(value));
+    Widget dateChip(String label, CivilDate value) => ChoiceChip(
+      label: chipLabel(label),
+      side: chipFocusRing(context),
+      selected: value == date,
+      onSelected: (_) => notifier.setDate(value),
+    );
 
     return Material(
       color: p.panel,
@@ -130,6 +134,7 @@ class TimelineBar extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ActionChip(
+                        side: chipFocusRing(context),
                         avatar: Icon(icon, size: 18),
                         label: Text(label),
                         onPressed: () => notifier.setTime(time),
