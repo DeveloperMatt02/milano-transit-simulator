@@ -38,8 +38,8 @@ Option A:
 
    | Where | Italian | English |
    | --- | --- | --- |
-   | Line (sheet, departure board) | Orari stimati: l'orario ufficiale ATM non copre questa linea oggi. Passaggi calcolati dalle frequenze dell'orario invernale 2024-25. | Estimated times: ATM's official timetable does not cover this line today. Departures are computed from the winter 2024–25 service levels. |
-   | App (no valid feed) | Orari ufficiali non disponibili: tutte le linee mostrano orari stimati (frequenze dell'orario invernale 2024-25). | Official timetable not available: every line shows estimated times (winter 2024–25 service levels). |
+   | Line (sheet, departure board) | Orari stimati: l'orario ufficiale ATM non copre questa linea oggi. Passaggi calcolati dalle frequenze dell'orario invernale 2024-25. | Estimated times: ATM's official timetable does not cover this line today. Departures are computed from the winter 2024-25 service levels. |
+   | App (no valid feed) | Orari ufficiali non disponibili: tutte le linee mostrano orari stimati (frequenze dell'orario invernale 2024-25). | Official timetable not available: every line shows estimated times (winter 2024-25 service levels). |
    | Times on boards | `~4 min`, `~14:32` | same |
 
 ## Consequences

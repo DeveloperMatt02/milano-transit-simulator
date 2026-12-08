@@ -75,6 +75,7 @@ class StatusPanel extends StatelessWidget {
     final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
     final l = AppLocalizations.of(context);
     final notice = TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn);
+    final dateStyle = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3);
     final source = switch (status) {
       TimetableStatus.loading => l.statusLoading,
       TimetableStatus.official => feedVersion == null ? l.statusOfficial : l.statusOfficialRelease(feedVersion!),
@@ -133,9 +134,15 @@ class StatusPanel extends StatelessWidget {
                         ),
                     ],
                   ),
-                  Text(
-                    l.statusDateLine(dateLabel(context, date), dayTypeLabel(l, dayTypeForServiceDate(date))),
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3),
+                  // Date and day type set apart by space, as on the Lite app's signage-like labels.
+                  MergeSemantics(
+                    child: Wrap(
+                      spacing: 10,
+                      children: [
+                        for (final part in [dateLabel(context, date), dayTypeLabel(l, dayTypeForServiceDate(date))])
+                          Text(part, style: dateStyle),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(

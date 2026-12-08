@@ -24,6 +24,12 @@ import 'package:transit_core/transit_core.dart';
 import 'support/fakes.dart';
 import 'support/files.dart';
 
+/// The status panel's date line: the date and the day type, set apart by space.
+void expectDateLine(String date, String dayType) {
+  expect(find.text(date), findsOneWidget);
+  expect(find.text(dayType), findsOneWidget);
+}
+
 /// The app at a fixed instant (or at [clock]'s), with the given dataset and a fake map.
 Future<FakeMap> _pumpApp(
   WidgetTester tester, {
@@ -62,7 +68,7 @@ void main() {
     final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
 
     expect(find.text('08:00:00'), findsOneWidget);
-    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+    expectDateLine('Wed 9 Dec 2026', 'WEEKDAY');
     expect(find.textContaining('every line shows estimated times'), findsOneWidget);
     expect(find.text('Simulated positions, not live'), findsOneWidget);
 
@@ -78,8 +84,8 @@ void main() {
     await tester.tap(find.text('08:00:00'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining(RegExp(r'day built in \d+ ms · \d+ trips')), findsOneWidget);
-    expect(find.textContaining(RegExp(r'map: \d+ vehicles · update')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'day built in \d+ ms, \d+ trips')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'map: \d+ vehicles\nupdate')), findsOneWidget);
   });
 
   testWidgets('with a valid dataset: official timetable and release', (tester) async {
@@ -87,7 +93,7 @@ void main() {
     await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache));
 
     expect(find.text('10:00:00'), findsOneWidget);
-    expect(find.text('ATM official timetable · release 999'), findsOneWidget);
+    expect(find.text('ATM official timetable, release 999'), findsOneWidget);
     expect(find.textContaining('stimat'), findsNothing);
     expect(find.textContaining('Estimated'), findsNothing);
   });
@@ -96,7 +102,7 @@ void main() {
     final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
     await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(gtfs, GtfsOrigin.cache));
 
-    expect(find.text('ATM official timetable · release 999'), findsOneWidget);
+    expect(find.text('ATM official timetable, release 999'), findsOneWidget);
     expect(find.text('Estimated times on M1: the official timetable does not cover this line today.'), findsOneWidget);
   });
 
@@ -137,7 +143,7 @@ void main() {
     tester.platformDispatcher.localesTestValue = const [Locale('it', 'IT')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
-    expect(find.text('mer 9 dic 2026 · FERIALE'), findsOneWidget);
+    expectDateLine('mer 9 dic 2026', 'FERIALE');
     expect(
       find.textContaining('Orari ufficiali non disponibili: tutte le linee mostrano orari stimati'),
       findsOneWidget,
@@ -147,7 +153,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(StatusPanel)));
     container.read(localeProvider.notifier).set(const Locale('en'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+    expectDateLine('Wed 9 Dec 2026', 'WEEKDAY');
     expect(find.text('Simulated positions, not live'), findsOneWidget);
   });
 
@@ -155,7 +161,7 @@ void main() {
     tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
-    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+    expectDateLine('Wed 9 Dec 2026', 'WEEKDAY');
   });
 
   testWidgets('Italian per-line notice under the official timetable (ADR 0006)', (tester) async {
@@ -163,7 +169,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     final gtfs = fixtureGtfs(editNetwork: coverageEnd('M1', '2026-10-05'));
     await _pumpApp(tester, now: DateTime.utc(2026, 10, 6, 8), gtfs: GtfsLoad(gtfs, GtfsOrigin.cache));
-    expect(find.text('Orario ufficiale ATM · versione 999'), findsOneWidget);
+    expect(find.text('Orario ufficiale ATM, versione 999'), findsOneWidget);
     expect(find.text("Orari stimati su M1: l'orario ufficiale ATM non copre questa linea oggi."), findsOneWidget);
   });
 
@@ -319,7 +325,7 @@ void main() {
     await tester.tap(find.text(en.timeTravelNextSaturday));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Sat 12 Dec 2026 · SATURDAY'), findsOneWidget);
+    expectDateLine('Sat 12 Dec 2026', 'SATURDAY');
 
     await tester.tap(find.text(en.timelineMorning));
     await tester.pump(const Duration(milliseconds: 300));
@@ -338,7 +344,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TimelineBar), findsOneWidget); // present, empty in real time
     expect(find.byType(Slider), findsNothing);
-    expect(find.text('Wed 9 Dec 2026 · WEEKDAY'), findsOneWidget);
+    expectDateLine('Wed 9 Dec 2026', 'WEEKDAY');
     expect(find.text('08:00:00'), findsOneWidget);
   });
 
@@ -394,7 +400,8 @@ void main() {
       expect(find.text(en.linesName('90')), findsOneWidget);
       expect(find.text(en.linesName('2')), findsNothing);
       // 08:00 on a weekday: trolleybuses running.
-      expect(find.textContaining(RegExp(r'^Trolleybus · IN SERVICE'), findRichText: true), findsWidgets);
+      expect(find.text('Trolleybus'), findsWidgets);
+      expect(find.text('IN SERVICE'), findsWidgets);
       expect(find.textContaining(RegExp(r'^\d+ vehicles$')), findsWidgets);
 
       await tester.enterText(find.byType(TextField), 'zzz');
@@ -537,7 +544,7 @@ void main() {
 
       container(tester).read(simControlsProvider.notifier).setDate(CivilDate(2026, 11, 3));
       await settle(tester, 4);
-      expect(find.text('Tue 3 Nov 2026 · WEEKDAY'), findsOneWidget);
+      expectDateLine('Tue 3 Nov 2026', 'WEEKDAY');
       expect(container(tester).read(shownLineProvider), '2');
       expect(features(map.lines.last.routes), isNotEmpty);
 
@@ -817,7 +824,7 @@ void main() {
       preferences: MemoryPreferences({'mts.theme': 'noorda-dark', 'mts.lang': 'it'}),
     );
     expect(Theme.of(tester.element(find.byType(StatusPanel))).brightness, Brightness.dark);
-    expect(find.text('mer 9 dic 2026 · FERIALE'), findsOneWidget);
+    expectDateLine('mer 9 dic 2026', 'FERIALE');
   });
 
   testWidgets('?simulation opens with real time off (author\'s decision)', (tester) async {

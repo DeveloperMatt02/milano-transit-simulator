@@ -161,24 +161,15 @@ class _LineRow extends StatelessWidget {
         l.linesName(line.id),
         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.fg),
       ),
-      subtitle: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '${lineTypeName(l, line.mode)} · ',
-              style: TextStyle(fontSize: 12.5, color: p.fg2),
-            ),
-            TextSpan(
-              text: statusText,
-              style: status.copyWith(color: statusColor),
-            ),
-            if (estimated)
-              TextSpan(
-                text: ' · ${l.linesEstimated}',
-                style: status.copyWith(color: p.warn),
-              ),
-          ],
-        ),
+      // Kind, status and the estimated-times flag set apart by space, not by separators.
+      subtitle: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(lineTypeName(l, line.mode), style: TextStyle(fontSize: 12.5, color: p.fg2)),
+          Text(statusText, style: status.copyWith(color: statusColor)),
+          if (estimated) Text(l.linesEstimated, style: status.copyWith(color: p.warn)),
+        ],
       ),
       trailing: line.hasTimetable
           ? Text(

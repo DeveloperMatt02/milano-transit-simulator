@@ -54,7 +54,7 @@ void main() {
     expect(
       en['noticeLineEstimated'],
       "Estimated times: ATM's official timetable does not cover this line today. "
-      'Departures are computed from the winter 2024–25 service levels.',
+      'Departures are computed from the winter 2024-25 service levels.',
     );
   });
 

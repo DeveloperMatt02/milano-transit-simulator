@@ -402,14 +402,14 @@ class _Status extends ConsumerWidget {
         diagnostics: !ref.watch(diagnosticsProvider) || value == null
             ? null
             : [
-                'day built in ${value.buildTime.inMilliseconds} ms · ${value.schedule.trips.length} trips',
-                if (stats != null)
-                  'positions ${stats.positionsMs.toStringAsFixed(1)} ms · map: ${stats.shown} vehicles · '
-                      'update ${stats.averageUpdateMs.toStringAsFixed(1)} ms · '
-                      '${stats.interval == Duration.zero ? 'every frame' : '${stats.interval.inMilliseconds} ms'} · '
-                      '${stats.skipped} frames skipped${stats.failed > 0 ? ' · ${stats.failed} failed' : ''}',
-                if (stats != null)
-                  'view ${stats.viewKm2?.toStringAsFixed(1) ?? '?'} km² · ${stats.nearby} surface vehicles close up',
+                'day built in ${value.buildTime.inMilliseconds} ms, ${value.schedule.trips.length} trips',
+                if (stats != null) ...[
+                  'positions ${stats.positionsMs.toStringAsFixed(1)} ms, map: ${stats.shown} vehicles',
+                  'update ${stats.averageUpdateMs.toStringAsFixed(1)} ms, '
+                      '${stats.interval == Duration.zero ? 'every frame' : 'every ${stats.interval.inMilliseconds} ms'}, '
+                      '${stats.skipped} frames skipped${stats.failed > 0 ? ', ${stats.failed} failed' : ''}',
+                  'view ${stats.viewKm2?.toStringAsFixed(1) ?? '?'} km², ${stats.nearby} surface vehicles close up',
+                ],
                 if (value.gtfsError != null) 'GTFS error: ${value.gtfsError}',
               ].join('\n'),
       ),

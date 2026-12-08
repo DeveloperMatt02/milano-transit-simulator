@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "metaTitle": "Milano Transit Simulator – Simulated metro and surface network",
+  "metaTitle": "Milano Transit Simulator: simulated metro and surface network",
   "@metaTitle": {
     "description": "Lite app: meta.title"
   },
@@ -176,7 +176,7 @@
   "@linesSurfaceDesc": {
     "description": "Lite app: lines.surfaceDesc"
   },
-  "linesSearchPlaceholder": "Search line (e.g. 90, 15…)",
+  "linesSearchPlaceholder": "Search line, e.g. 90 or 15",
   "@linesSearchPlaceholder": {
     "description": "Lite app: lines.searchPlaceholder"
   },
@@ -261,11 +261,11 @@
   "@stationsTitle": {
     "description": "Lite app: stations.title"
   },
-  "stationsSearchMetro": "Search station (e.g. Duomo, Centrale…)",
+  "stationsSearchMetro": "Search station, e.g. Duomo or Centrale",
   "@stationsSearchMetro": {
     "description": "Lite app: stations.searchMetro"
   },
-  "stationsSearchSurface": "Search stop (e.g. Cadorna, Loreto…)",
+  "stationsSearchSurface": "Search stop, e.g. Cadorna or Loreto",
   "@stationsSearchSurface": {
     "description": "Lite app: stations.searchSurface"
   },
@@ -469,9 +469,9 @@
     "description": "Lite app: timeline.afterMidnight (emoji dropped: an icon goes with it; on the web an emoji would download a colour emoji font)"
   },
   "appTitle": "Milano Transit Simulator",
-  "statusLoading": "Loading the timetable…",
+  "statusLoading": "Loading the timetable",
   "statusOfficial": "ATM official timetable",
-  "statusOfficialRelease": "ATM official timetable · release {release}",
+  "statusOfficialRelease": "ATM official timetable, release {release}",
   "@statusOfficialRelease": {
     "description": "GTFS release of the official timetable",
     "placeholders": {
@@ -480,24 +480,13 @@
       }
     }
   },
-  "statusFailed": "The timetable could not be loaded. Retrying…",
+  "statusFailed": "The timetable could not be loaded. Trying again shortly.",
   "statusSimulated": "Simulated positions, not live",
-  "statusDateLine": "{date} · {dayType}",
-  "@statusDateLine": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      },
-      "dayType": {
-        "type": "String"
-      }
-    }
-  },
-  "noticeAppEstimated": "Official timetable not available: every line shows estimated times (winter 2024–25 service levels).",
+  "noticeAppEstimated": "Official timetable not available: every line shows estimated times (winter 2024-25 service levels).",
   "@noticeAppEstimated": {
     "description": "ADR 0006: no valid feed, every line estimated"
   },
-  "noticeLineEstimated": "Estimated times: ATM's official timetable does not cover this line today. Departures are computed from the winter 2024–25 service levels.",
+  "noticeLineEstimated": "Estimated times: ATM's official timetable does not cover this line today. Departures are computed from the winter 2024-25 service levels.",
   "@noticeLineEstimated": {
     "description": "ADR 0006: one line past its coverage (line sheet, departure board)"
   },
@@ -537,7 +526,7 @@
   "@searchOpen": {
     "description": "Places search: button tooltip"
   },
-  "searchPlaces": "Search a station or stop (e.g. Duomo, Cadorna…)",
+  "searchPlaces": "Search a station or stop, e.g. Duomo or Cadorna",
   "@searchPlaces": {
     "description": "Places search: field hint"
   },
@@ -549,7 +538,7 @@
   "@aboutDisclaimer": {
     "description": "Settings: aboutDisclaimer"
   },
-  "aboutEstimated": "Estimated times: service levels of the City of Milan open data, winter 2024–25 (CC BY 4.0).",
+  "aboutEstimated": "Estimated times: service levels of the City of Milan open data, winter 2024-25 (CC BY 4.0).",
   "@aboutEstimated": {
     "description": "Settings: aboutEstimated"
   },
