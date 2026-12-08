@@ -6,7 +6,7 @@ The multiplatform app (web, Android, iOS) of roadmap phase F4. All timetable and
 | --- | --- |
 | Application id (Android, iOS) | `io.github.developermatt02.milanotransit` |
 | Flutter | 3.47.7 (pinned, [ADR 0005](../docs/adr/0005-map-library-maplibre-gl.md)) |
-| Map | `maplibre_gl` 0.27.1 |
+| Map | `maplibre_gl` 0.27.1, `pointer_interceptor` 0.10.1+3 (panels over the map on the web) |
 | State | Riverpod 3 |
 
 ## Data

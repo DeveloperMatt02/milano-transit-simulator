@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:transit_core/transit_core.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -81,16 +82,19 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
-    return Material(
-      color: p.panel,
-      elevation: 8,
-      shadowColor: const Color(0x66111418),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: BorderSide(color: p.hair),
+    // Keeps clicks, drags and the wheel away from the map under it on the web (see MapScreen).
+    return PointerInterceptor(
+      child: Material(
+        color: p.panel,
+        elevation: 8,
+        shadowColor: const Color(0x66111418),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(4),
+          side: BorderSide(color: p.hair),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:transit_core/transit_core.dart';
 
 import '../map/camera_math.dart';
@@ -297,6 +298,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final selected = ref.watch(selectionProvider) != null;
     final shown = ref.watch(shownLineProvider);
     _mapSize = MediaQuery.sizeOf(context);
+    // A dialog, menu or page over the map (date picker, speed menu, search, lines, settings).
+    final routeAbove = !(ModalRoute.isCurrentOf(context) ?? true);
     return PopScope(
       // Back (Android gesture or button) closes the details, then hides the shown line, before
       // leaving the app.
@@ -315,6 +318,10 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
             Positioned.fill(
               child: buildMap(onReady: _onReady, onBounds: _onBounds, onTap: _onTap),
             ),
+            // On the web (and iOS) the map is a platform view under Flutter's drawing: clicks,
+            // drags and the wheel over a panel or a dialog would reach it too. Each panel sits on
+            // a PointerInterceptor; with a route above, the whole map does.
+            if (routeAbove) Positioned.fill(child: PointerInterceptor(child: const SizedBox.expand())),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -326,8 +333,11 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _Status(),
-                        if (shown != null) ...[const SizedBox(height: 8), _ShownLineChip(lineId: shown)],
+                        PointerInterceptor(child: const _Status()),
+                        if (shown != null) ...[
+                          const SizedBox(height: 8),
+                          PointerInterceptor(child: _ShownLineChip(lineId: shown)),
+                        ],
                       ],
                     ),
                   ),
@@ -339,7 +349,10 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
                 alignment: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: const TimelineBar()),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: PointerInterceptor(child: const TimelineBar()),
+                  ),
                 ),
               ),
             ),

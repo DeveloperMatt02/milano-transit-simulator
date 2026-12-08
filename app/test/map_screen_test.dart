@@ -18,6 +18,7 @@ import 'package:milano_transit/src/ui/settings_screen.dart';
 import 'package:milano_transit/src/ui/line_badge.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:milano_transit/src/ui/timeline_bar.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:transit_core/transit_core.dart';
 
 import 'support/fakes.dart';
@@ -679,6 +680,41 @@ void main() {
       map.reportBounds!(wide);
       await frames(tester);
       expect(find.textContaining('Estimated times on 15'), findsNothing);
+    });
+  });
+
+  group('panels over the map (on the web its clicks, drags and wheel would reach the map too)', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    Finder interceptorOver(Finder child) => find.ancestor(of: child, matching: find.byType(PointerInterceptor));
+    final mapCover = find.byWidgetPredicate((w) => w is PointerInterceptor && w.child is SizedBox);
+
+    testWidgets('the status panel, the time travel bar and the details sit on interceptors', (tester) async {
+      await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), simulation: true);
+      expect(interceptorOver(find.byType(StatusPanel)), findsOneWidget);
+      expect(interceptorOver(find.byType(TimelineBar)), findsOneWidget);
+      ProviderScope.containerOf(tester.element(find.byType(StatusPanel)))
+          .read(selectionProvider.notifier)
+          .select(const StationSelection('duomo'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(interceptorOver(find.byType(StationDetails)), findsOneWidget);
+      expect(mapCover, findsNothing);
+    });
+
+    testWidgets('a dialog over the map covers the whole map until it closes', (tester) async {
+      await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7), simulation: true);
+      await tester.tap(find.byTooltip(en.timeTravelPickDate));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(mapCover, findsOneWidget);
+      expect(tester.getSize(mapCover), tester.view.physicalSize / tester.view.devicePixelRatio);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(mapCover, findsNothing);
     });
   });
 
