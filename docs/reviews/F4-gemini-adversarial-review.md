@@ -4,7 +4,7 @@ Run on 2026-12-08 at `1346b73`: Gemini 4 Neon (High) through the Antigravity CLI
 
 ## Dispositions
 
-Every finding was read against the code at `1346b73` before any change. Each fix came with a test that failed first, except where the table says otherwise. Of the 20 findings, 18 are fixed, 2 are deferred with reasons, and 3 claims inside them turned out false. Both "unverified items" were checked and are false.
+Every finding was read against the code at `1346b73` before any change. Each fix came with a test that failed first, except #10 (checked by hand in Chrome) and three parts of #19 (the stops heading, the loading spinner, the WebGL probe). Of the 20 findings, 18 are fixed, 2 are deferred with reasons, and 3 claims inside them turned out false. Both "unverified items" were checked and are false.
 
 | # | Finding | Checked | Disposition |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Every finding was read against the code at `1346b73` before any change. Each fix
 | 16 | Details keep the previous scroll position | Confirmed | Fixed in `a423c93`: scroll view and sheet keyed by the selection. |
 | 17 | Slider without a label; badges read before names | The slider part is false: `Slider` puts its `label` on its semantics node (`slider.dart`, `config.label = label`). The badges are confirmed. | Badges fixed in `a423c93`. |
 | 18 | No safe area under the phone sheet and beside the lines header | Confirmed | Fixed in `a423c93` (widget tests; not tried on a device with a notch). |
-| 19 | `'null'` release, empty stops heading, blank loading details, WebGL probe context | Confirmed | Fixed in `cb8325b` (release) and `a423c93` (the rest; the probe has no test, it is web only). |
+| 19 | `'null'` release, empty stops heading, blank loading details, WebGL probe context | Confirmed | Fixed in `cb8325b` (release, tested) and `a423c93` (the rest, without tests: the heading and the spinner were read in the code, the probe is web only and ran in Chrome). |
 | 20 | Test gaps | Confirmed | Fixed in `a423c93`: other metro lines fading, all four ADR 0006 notices, a phone held sideways in the guideline checks (now three window sizes, as the docs say), and the date picker's labels and contrast (Material's 43 dp day cells are outside the tap-size check). The search page and the no-WebGL screen are still outside the guideline loop. |
 | U1 | `#simulation` lost to the router's redirect | False: a release build opened at `#simulation` starts with real time off (Chrome, twice). | None |
 | U2 | Android padding units for `newLatLngBounds` | False: `maplibre_gl` 0.27.1 converts them with `toPixels(density)` (`Convert.java`). | None |
