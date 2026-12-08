@@ -94,9 +94,12 @@ class TimelineBar extends ConsumerWidget {
                 dateChip(l.timeTravelNextHoliday, shortcuts.holiday),
               ],
             ),
+            // The service day runs 03:00 to 03:00; the slider itself announces the time.
             Row(
               children: [
-                Text('03:00', style: mono.copyWith(fontSize: 11, color: p.fg3)),
+                ExcludeSemantics(
+                  child: Text('03:00', style: mono.copyWith(fontSize: 11, color: p.fg2)),
+                ),
                 Expanded(
                   child: Slider(
                     min: serviceDayStart.toDouble(),
@@ -108,7 +111,9 @@ class TimelineBar extends ConsumerWidget {
                     onChanged: (v) => notifier.setTime((v / 30).round() * 30),
                   ),
                 ),
-                Text('03:00', style: mono.copyWith(fontSize: 11, color: p.fg3)),
+                ExcludeSemantics(
+                  child: Text('03:00', style: mono.copyWith(fontSize: 11, color: p.fg2)),
+                ),
               ],
             ),
             SingleChildScrollView(

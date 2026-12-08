@@ -310,6 +310,14 @@
   "@vehiclesStopped": {
     "description": "Lite app: vehicles.stopped"
   },
+  "vehiclesNextStop": "Next stop: {stop}",
+  "@vehiclesNextStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
   "panelClose": "Close",
   "@panelClose": {
     "description": "Lite app: panel.close"
@@ -347,6 +355,7 @@
   "@panelStopsList": {
     "description": "Lite app: panel.stopsList"
   },
+  "panelVehiclesList": "VEHICLES",
   "panelShow": "Show",
   "@panelShow": {
     "description": "Lite app: panel.show"
@@ -436,6 +445,15 @@
   "@panelLessThanMinute": {
     "description": "Lite app: panel.lessThanMinute"
   },
+  "a11yAbout": "about {value}",
+  "@a11yAbout": {
+    "description": "Screen readers: an estimated time or interval, written with a leading ~ on screen.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "panelUpcoming": "UPCOMING STOPS",
   "@panelUpcoming": {
     "description": "Lite app: panel.upcoming"
@@ -482,6 +500,10 @@
   },
   "statusFailed": "The timetable could not be loaded. Trying again shortly.",
   "statusSimulated": "Simulated positions, not live",
+  "mapLabel": "Map of Milan's public transport. Lines, stops and vehicles can also be reached from Lines and Search.",
+  "@mapLabel": {
+    "description": "Screen readers: the map, which they cannot explore."
+  },
   "noticeAppEstimated": "Official timetable not available: every line shows estimated times (winter 2024-25 service levels).",
   "@noticeAppEstimated": {
     "description": "ADR 0006: no valid feed, every line estimated"

@@ -150,11 +150,14 @@ class _LineRow extends StatelessWidget {
       minTileHeight: 60,
       selected: selected,
       selectedTileColor: p.surface2,
-      leading: SizedBox(
-        width: 48,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: LineBadge(line.id, mode: line.mode, size: 30),
+      // The badge repeats the title ("Line 90") for screen readers.
+      leading: ExcludeSemantics(
+        child: SizedBox(
+          width: 48,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: LineBadge(line.id, mode: line.mode, size: 30),
+          ),
         ),
       ),
       title: Text(

@@ -339,8 +339,13 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       child: Scaffold(
         body: Stack(
           children: [
+            // Screen readers cannot explore the map: its label says where else to go.
             Positioned.fill(
-              child: buildMap(onReady: _onReady, onBounds: _onBounds, onTap: _onTap),
+              child: Semantics(
+                container: true,
+                label: AppLocalizations.of(context).mapLabel,
+                child: buildMap(onReady: _onReady, onBounds: _onBounds, onTap: _onTap),
+              ),
             ),
             // On the web (and iOS) the map is a platform view under Flutter's drawing: clicks,
             // drags and the wheel over a panel or a dialog would reach it too. Each panel sits on
@@ -446,6 +451,8 @@ class _Status extends ConsumerWidget {
     final stats = ref.watch(feedStatsProvider);
     final shown = ref.watch(shownLineProvider);
     return GestureDetector(
+      // The diagnostics are a developer tool: screen readers do not offer the tap.
+      excludeFromSemantics: true,
       onTap: ref.read(diagnosticsProvider.notifier).toggle,
       child: StatusPanel(
         simTime: ref.watch(simTimeProvider),
@@ -521,22 +528,27 @@ class _ShownLineChip extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
-            onTap: () => ref.read(selectionProvider.notifier).select(LineSelection(lineId)),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 10, right: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LineBadge(lineId, mode: mode, size: 24),
-                    const SizedBox(width: 8),
-                    Text(
-                      l.linesName(lineId),
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.fg),
-                    ),
-                  ],
+          // Flexible: with large text the name wraps instead of pushing the cross out.
+          Flexible(
+            child: InkWell(
+              onTap: () => ref.read(selectionProvider.notifier).select(LineSelection(lineId)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      LineBadge(lineId, mode: mode, size: 24),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          l.linesName(lineId),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.fg),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

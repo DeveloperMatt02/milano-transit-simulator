@@ -2,6 +2,7 @@
 // short screens, the guidelines Flutter checks, and what screen readers and keyboards get.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/l10n/app_localizations.dart';
@@ -10,6 +11,8 @@ import 'package:milano_transit/src/data/gtfs_repository.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
+import 'package:milano_transit/src/router.dart';
+import 'package:milano_transit/src/ui/departure_board.dart';
 import 'package:milano_transit/src/ui/status_panel.dart';
 import 'package:milano_transit/src/ui/timeline_bar.dart';
 import 'package:transit_core/transit_core.dart';
@@ -54,6 +57,35 @@ Future<void> _frames(WidgetTester tester, [int count = 3]) async {
 
 Rect _rect(WidgetTester tester, Finder finder) => tester.getRect(finder);
 
+ProviderContainer _container(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+
+void _select(WidgetTester tester, Selection? selection) =>
+    _container(tester).read(selectionProvider.notifier).select(selection);
+
+/// A vehicle running now on [line].
+String _vehicleOf(WidgetTester tester, String line) {
+  final c = _container(tester);
+  final day = c.read(serviceDayProvider(c.read(serviceDateProvider))).value!;
+  return day.engine.activeVehicles(c.read(simTimeProvider)).firstWhere((v) => v.lineId == line).tripId;
+}
+
+/// Flutter's checks: tap targets (48 dp Android, 44 pt iOS), labelled targets, text contrast.
+/// Contrast is measured on the rendered pixels, taking the most frequent light and dark
+/// colours: the test font draws every glyph as a solid box, so this measures the colours the
+/// app sets (with the bundled fonts the anti-aliased edges of small text would win instead).
+Future<void> _meetsGuidelines(WidgetTester tester, String where) async {
+  for (final guideline in [
+    androidTapTargetGuideline,
+    iOSTapTargetGuideline,
+    labeledTapTargetGuideline,
+    textContrastGuideline,
+  ]) {
+    final result = await guideline.evaluate(tester);
+    expect(result.passed, isTrue, reason: '$where, ${guideline.description}: ${result.reason}');
+  }
+}
+
 /// Where a panel shows on the screen: its scroll view (the panel itself may be taller).
 Rect _shown(WidgetTester tester, Type panel) =>
     tester.getRect(find.ancestor(of: find.byType(panel), matching: find.byType(SingleChildScrollView)).first);
@@ -62,6 +94,92 @@ Rect _shown(WidgetTester tester, Type panel) =>
 final _mapSurface = find.byWidgetPredicate((w) => w is ColoredBox && w.color == const Color(0xFFE8E8E8));
 
 void main() {
+  group('Flutter accessibility guidelines', () {
+    for (final (theme, language, size, scale) in [
+      (ThemeMode.light, 'en', const Size(360, 740), 1.0),
+      (ThemeMode.dark, 'it', const Size(360, 740), 2.0),
+      (ThemeMode.light, 'it', const Size(1280, 800), 1.0),
+      (ThemeMode.dark, 'en', const Size(1280, 800), 1.5),
+    ]) {
+      testWidgets('every screen, ${theme.name} theme, $language, $size, text ×$scale', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pumpApp(tester, size: size, textScale: scale);
+        final c = _container(tester);
+        c.read(themeModeProvider.notifier).set(theme);
+        c.read(localeProvider.notifier).set(Locale(language));
+        await _frames(tester);
+        await _meetsGuidelines(tester, 'map');
+        _select(tester, const StationSelection('duomo'));
+        await _frames(tester);
+        await _meetsGuidelines(tester, 'station');
+        _select(tester, VehicleSelection(_vehicleOf(tester, 'M1')));
+        await _frames(tester);
+        await _meetsGuidelines(tester, 'vehicle');
+        c.read(shownLineProvider.notifier).show('M2');
+        await _frames(tester, 14);
+        await _meetsGuidelines(tester, 'line');
+        c.read(routerProvider).go(linesPath);
+        await _frames(tester);
+        await _meetsGuidelines(tester, 'lines');
+        c.read(routerProvider).go(settingsPath);
+        await _frames(tester);
+        await _meetsGuidelines(tester, 'settings');
+        semantics.dispose();
+      });
+    }
+  });
+
+  group('screen readers and keyboards', () {
+    testWidgets('a line lists its vehicles running; a row opens and follows the vehicle', (tester) async {
+      await _pumpApp(tester);
+      _container(tester).read(shownLineProvider.notifier).show('M1');
+      await _frames(tester, 14);
+      expect(find.text(en.panelVehiclesList), findsOneWidget);
+      final firstVehicle = find.byIcon(Icons.chevron_right).first; // vehicles come before the stations
+      await tester.ensureVisible(firstVehicle);
+      await tester.pump();
+      await tester.tap(firstVehicle);
+      await _frames(tester);
+      expect(_container(tester).read(selectionProvider), isA<VehicleSelection>());
+    });
+
+    testWidgets('estimated times are spoken as "about", not "tilde"', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpApp(tester); // no dataset: every time is estimated
+      _select(tester, const StationSelection('duomo'));
+      await _frames(tester);
+      final row = find.descendant(of: find.byType(DepartureBoard), matching: find.textContaining('~')).first;
+      final label = tester.getSemantics(row).getSemanticsData().label;
+      expect(label, contains('about'));
+      expect(label, isNot(contains('~')));
+      expect(spokenEstimate(en, 'arr. ~14:32'), 'arr. about 14:32');
+      semantics.dispose();
+    });
+
+    testWidgets('the details take the keyboard focus when they open, and Escape closes them', (tester) async {
+      await _pumpApp(tester);
+      _select(tester, const StationSelection('duomo'));
+      await _frames(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(focused.findAncestorWidgetOfExactType<IconButton>()?.tooltip, en.panelClose);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _frames(tester);
+      expect(_container(tester).read(selectionProvider), isNull);
+    });
+
+    testWidgets('the status panel offers screen readers no unlabelled tap, and the map says where to go', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpApp(tester);
+      expect(tester.getSemantics(find.byType(StatusPanel)).getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+      expect(find.bySemanticsLabel(en.mapLabel), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+
   group('reduced motion', () {
     for (final reduce in [false, true]) {
       testWidgets('the camera ${reduce ? 'jumps' : 'flies'} to a searched station and a shown line', (tester) async {

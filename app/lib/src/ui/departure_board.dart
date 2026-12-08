@@ -20,6 +20,11 @@ import 'line_badge.dart';
   return (status: status, clock: l.panelArrivalAt('$approx${formatClock(d.arrivalTime, withSeconds: false)}'));
 }
 
+/// What a screen reader says for a text with estimated values: "about 4 min" for "~4 min",
+/// "arr. about 14:32" for "arr. ~14:32" (the "~" of ADR 0006 would be read as "tilde").
+String spokenEstimate(AppLocalizations l, String text) =>
+    text.replaceAllMapped(RegExp(r'~(\S+)'), (m) => l.a11yAbout(m[1]!));
+
 /// Next departures from a place, refreshed with the clock (about four times a second).
 class DepartureBoard extends ConsumerWidget {
   const DepartureBoard({super.key, required this.day, required this.placeId, this.maxRows = 16});
@@ -70,34 +75,48 @@ class _Row extends StatelessWidget {
           border: Border(bottom: BorderSide(color: p.hair)),
         ),
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            LineBadge(departure.lineId, mode: departure.trip.mode),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                destination,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.fg),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  texts.status,
-                  style: mono.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: departure.atPlatform ? p.ok : p.accent,
-                  ),
+        // With large text the times wrap within at most 40% of the row instead of pushing it
+        // past the edge.
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              LineBadge(departure.lineId, mode: departure.trip.mode),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  destination,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.fg),
                 ),
-                Text(texts.clock, style: mono.copyWith(fontSize: 11, color: p.fg3)),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      texts.status,
+                      textAlign: TextAlign.end,
+                      semanticsLabel: spokenEstimate(AppLocalizations.of(context), texts.status),
+                      style: mono.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: departure.atPlatform ? p.ok : p.accent,
+                      ),
+                    ),
+                    Text(
+                      texts.clock,
+                      textAlign: TextAlign.end,
+                      semanticsLabel: spokenEstimate(AppLocalizations.of(context), texts.clock),
+                      style: mono.copyWith(fontSize: 11, color: p.fg2),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

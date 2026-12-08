@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'departure_board.dart';
 import 'detail_sheet.dart';
 import 'line_badge.dart';
 
@@ -18,8 +19,10 @@ String lineTypeName(AppLocalizations l, TransitMode mode) => switch (mode) {
 };
 
 /// A line, as the Lite app's line panel: vehicles running and current frequency, termini, the
-/// stops of its main direction (each opens its board, the line stays on the map). Everything
-/// comes from the day's trips ([LineRoutes]); the notices follow ADR 0006.
+/// vehicles running (each opens and follows the vehicle, as the Lite app's vehicles tab: the
+/// way to a vehicle without the map, for keyboards and screen readers), the stops of its main
+/// direction (each opens its board, the line stays on the map). Everything comes from the
+/// day's trips ([LineRoutes]); the notices follow ADR 0006.
 class LineDetails extends ConsumerWidget {
   const LineDetails({super.key, required this.lineId});
 
@@ -45,6 +48,31 @@ class LineDetails extends ConsumerWidget {
     final headway = routes.headway(now);
     final termini = routes.termini;
     final estimated = day.schedule.feedCoversDate && info?.source == TimetableSource.synthetic;
+    final approx = day.schedule.sources[lineId] == TimetableSource.synthetic;
+    final vehicles =
+        [
+          for (final v in day.engine.activeVehicles(now))
+            if (v.lineId == lineId) v,
+        ]..sort(
+          (a, b) => a.trip.to.compareTo(b.trip.to) != 0
+              ? a.trip.to.compareTo(b.trip.to)
+              : a.trip.startTime.compareTo(b.trip.startTime),
+        );
+    Widget row({required VoidCallback onTap, required Widget child}) => MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: p.hair)),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
     final label = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3);
     final notice = TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn);
 
@@ -99,6 +127,9 @@ class LineDetails extends ConsumerWidget {
               child: DataBox(
                 title: l.panelFrequency,
                 value: headway == null ? l.panelNoService : l.panelEvery(jsRound(headway / 60)),
+                semanticValue: headway == null
+                    ? null
+                    : l.a11yAbout(l.panelEvery(jsRound(headway / 60)).replaceFirst('~', '')),
               ),
             ),
           ],
@@ -112,6 +143,51 @@ class LineDetails extends ConsumerWidget {
             mono: false,
           ),
         ],
+        if (vehicles.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(l.panelVehiclesList, style: label),
+          const SizedBox(height: 4),
+          for (final v in vehicles)
+            row(
+              onTap: () => ref.read(selectionProvider.notifier).select(VehicleSelection(v.tripId)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l.panelTo(v.trip.to),
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.fg),
+                          ),
+                          Text(
+                            v.status == VehicleStatus.moving && v.nextStopId != null
+                                ? l.vehiclesNextStop(name(v.nextStopId!))
+                                : l.panelStoppedAt(name(v.currentStopId)),
+                            style: TextStyle(fontSize: 12.5, color: p.fg2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (v.status == VehicleStatus.moving && v.nextStopId != null)
+                      Text(
+                        minutesLabel(l, v.secondsToNext, estimated: approx),
+                        semanticsLabel: spokenEstimate(l, minutesLabel(l, v.secondsToNext, estimated: approx)),
+                        style: TextStyle(
+                          fontFamily: fontMono,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          fontSize: 13,
+                          color: p.fg2,
+                        ),
+                      ),
+                    Icon(Icons.chevron_right, size: 18, color: p.accent),
+                  ],
+                ),
+              ),
+            ),
+        ],
         const SizedBox(height: 14),
         Text(mode == TransitMode.metro ? l.panelStationsList : l.panelStopsList, style: label),
         const SizedBox(height: 4),
@@ -121,25 +197,19 @@ class LineDetails extends ConsumerWidget {
             child: Text(l.lineNoTrips, style: TextStyle(fontSize: 14, color: p.fg2)),
           ),
         for (final stop in routes.stops)
-          InkWell(
+          row(
             onTap: () => ref.read(selectionProvider.notifier).select(StationSelection(stop)),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: p.hair)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(name(stop), style: TextStyle(fontSize: 14, color: p.fg)),
-                  ),
-                  Text(
-                    l.panelShow,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.accent),
-                  ),
-                  Icon(Icons.chevron_right, size: 18, color: p.accent),
-                ],
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(name(stop), style: TextStyle(fontSize: 14, color: p.fg)),
+                ),
+                Text(
+                  l.panelShow,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.accent),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: p.accent),
+              ],
             ),
           ),
       ],

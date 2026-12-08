@@ -16,21 +16,60 @@ import 'line_details.dart';
 const sidePanelMinWidth = 840.0;
 
 /// The selected station, vehicle or line: a side panel on wide screens, a draggable bottom
-/// sheet on phones (half height, up to nearly full; dragging it down closes it).
-class DetailSheet extends ConsumerWidget {
+/// sheet on phones (half height, up to nearly full; dragging it down closes it). The keyboard
+/// focus moves into the details when they open (Tab reaches their close button first), and
+/// Escape closes them.
+class DetailSheet extends ConsumerStatefulWidget {
   const DetailSheet({super.key});
 
+  @override
+  ConsumerState<DetailSheet> createState() => _DetailSheetState();
+}
+
+class _DetailSheetState extends ConsumerState<DetailSheet> {
   static const _closeAt = 0.16;
 
+  final _focus = FocusScopeNode(debugLabel: 'details');
+
+  /// The selection the focus was last moved for.
+  Selection? _focused;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _close() => ref.read(selectionProvider.notifier).select(null);
+
+  @override
+  Widget build(BuildContext context) {
     final selection = ref.watch(selectionProvider);
+    if (selection != _focused) {
+      _focused = selection;
+      if (selection != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _focused == selection) _focus.requestFocus();
+        });
+      }
+    }
     if (selection == null) return const SizedBox.shrink();
-    final content = switch (selection) {
+    final details = switch (selection) {
       StationSelection(:final placeId) => StationDetails(key: ValueKey(placeId), placeId: placeId),
       VehicleSelection(:final tripId) => VehicleDetails(key: ValueKey(tripId), tripId: tripId),
       LineSelection(:final lineId) => LineDetails(key: ValueKey('line $lineId'), lineId: lineId),
     };
+    final content = Actions(
+      actions: {
+        DismissIntent: CallbackAction<DismissIntent>(
+          onInvoke: (_) {
+            _close();
+            return null;
+          },
+        ),
+      },
+      child: FocusScope(node: _focus, child: details),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= sidePanelMinWidth) {
@@ -51,7 +90,7 @@ class DetailSheet extends ConsumerWidget {
         }
         return NotificationListener<DraggableScrollableNotification>(
           onNotification: (n) {
-            if (n.extent <= _closeAt + 0.01) ref.read(selectionProvider.notifier).select(null);
+            if (n.extent <= _closeAt + 0.01) _close();
             return false;
           },
           child: DraggableScrollableSheet(
@@ -240,7 +279,7 @@ class VehicleDetails extends ConsumerWidget {
     final upcoming = [for (var i = first; i < trip.length && i < first + 8; i++) i];
 
     Widget box(String title, String value) => Expanded(
-      child: DataBox(title: title, value: value),
+      child: DataBox(title: title, value: value, semanticValue: spokenEstimate(l, value)),
     );
 
     return Column(
@@ -307,8 +346,12 @@ class VehicleDetails extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             l.panelNextStop(minutesLabel(l, v.secondsToNext, estimated: approx.isNotEmpty)),
+            semanticsLabel: spokenEstimate(
+              l,
+              l.panelNextStop(minutesLabel(l, v.secondsToNext, estimated: approx.isNotEmpty)),
+            ),
             textAlign: TextAlign.end,
-            style: mono.copyWith(fontSize: 11.5, color: p.fg3),
+            style: mono.copyWith(fontSize: 11.5, color: p.fg2),
           ),
         ] else
           Text(
@@ -331,6 +374,7 @@ class VehicleDetails extends ConsumerWidget {
                 ),
                 Text(
                   '$approx${formatClock(trip.arrivals[i], withSeconds: false)}',
+                  semanticsLabel: spokenEstimate(l, '$approx${formatClock(trip.arrivals[i], withSeconds: false)}'),
                   style: mono.copyWith(fontSize: 13, color: p.fg2),
                 ),
               ],
@@ -343,10 +387,13 @@ class VehicleDetails extends ConsumerWidget {
 
 /// A labelled value of the details (the Lite app's data boxes).
 class DataBox extends StatelessWidget {
-  const DataBox({super.key, required this.title, required this.value, this.mono = true});
+  const DataBox({super.key, required this.title, required this.value, this.mono = true, this.semanticValue});
 
   final String title;
   final String value;
+
+  /// What a screen reader says for [value] when it differs (estimated values: "about").
+  final String? semanticValue;
 
   /// Figures in IBM Plex Mono; names in the text font.
   final bool mono;
@@ -367,6 +414,7 @@ class DataBox extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
+            semanticsLabel: semanticValue,
             style: mono
                 ? TextStyle(
                     fontFamily: fontMono,

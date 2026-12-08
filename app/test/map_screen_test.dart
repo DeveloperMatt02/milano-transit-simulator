@@ -434,6 +434,9 @@ void main() {
       expect(padding.top, greaterThan(200)); // status panel and the line's chip
       expect(padding.bottom, greaterThan(300)); // the details
 
+      // The stops come after the vehicles running: scrolled into view first.
+      await tester.ensureVisible(find.text(en.panelShow).first);
+      await tester.pump();
       await tester.tap(find.text(en.panelShow).first);
       await settle(tester);
       expect(find.byType(StationDetails), findsOneWidget);
