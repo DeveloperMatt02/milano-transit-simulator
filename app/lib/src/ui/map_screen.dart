@@ -57,13 +57,16 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   Duration _now = Duration.zero;
   static const _boundsWait = Duration(seconds: 3);
 
-  /// The place ringed on the map, and the one the camera was moved to after a search.
+  /// The place ringed on the map, and the search pick the camera was last moved to: the same
+  /// place picked again is a new pick (another object, equal to the first), so the camera
+  /// goes back to it even after the user moved the map away.
   String? _marked;
-  String? _placeFocused;
+  Selection? _placeFocused;
 
-  /// The line drawn with the network last pushed, and the one the camera was fitted to.
+  /// The line drawn with the network last pushed, and the pick from the list the camera was
+  /// last fitted to (compared by identity, as [_placeFocused]).
   String? _lineShown;
-  String? _lineFocused;
+  Selection? _lineFocused;
 
   /// Where the status panel (with the shown line's chip) and the time travel bar show, as laid
   /// out last: their scroll views, not their content, which can be taller with large text.
@@ -196,8 +199,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       final place = id == null ? null : day.engine.places[id];
       unawaited(map.markPlace(place?.lat, place?.lon));
     }
-    if (selection is StationSelection && selection.focus && _placeFocused != id) {
-      _placeFocused = id;
+    if (selection is StationSelection && selection.focus && !identical(_placeFocused, selection)) {
+      _placeFocused = selection;
       final place = day.engine.places[selection.placeId];
       if (place != null) {
         _focus(map, place.lat, place.lon, zoom: 15, offset: uncoveredCentreOffset(_covered(details: true)));
@@ -211,8 +214,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       _lineFocused = null;
       return;
     }
-    if (!selection.focus || _lineFocused == selection.lineId) return;
-    _lineFocused = selection.lineId;
+    if (!selection.focus || identical(_lineFocused, selection)) return;
+    _lineFocused = selection;
     final bounds = shownLineBounds(day, selection.lineId);
     if (bounds == null) return;
     _movedAt = _now;
@@ -223,6 +226,15 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
         : EdgeInsets.zero;
     final padding = fitPadding(_covered(details: true) + panel + const EdgeInsets.all(32), _mapSize);
     unawaited(map.fitBounds(bounds, padding: padding, animate: !_reduceMotion));
+  }
+
+  /// Closes the details of a vehicle whose trip has ended, when [_follow] cannot (no map).
+  void _closeEndedTrip(ServiceDay day, double time) {
+    final selection = ref.read(selectionProvider);
+    if (selection is! VehicleSelection) return;
+    if (!day.engine.activeVehicles(time).any((v) => v.tripId == selection.tripId)) {
+      ref.read(selectionProvider.notifier).select(null);
+    }
   }
 
   /// Every frame: advance the clock, follow the service date, push the positions.
@@ -256,14 +268,20 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       }
     }
     final day = ref.read(serviceDayProvider(ref.read(serviceDateProvider))).value;
-    final map = _map;
-    final feed = _feed;
-    if (day == null || map == null || feed == null) return;
+    if (day == null) return;
     var shown = ref.read(shownLineProvider);
     if (shown != null && day.line(shown) == null) {
       // A new service day hides the line (ADR 0006: missing from a valid feed).
       ref.read(shownLineProvider.notifier).hide();
       shown = null;
+    }
+    final map = _map;
+    final feed = _feed;
+    if (map == null || feed == null) {
+      // No map yet, or none at all (no WebGL, or its style did not load): nothing to draw, but
+      // the details of a trip that has ended must still close.
+      if (uiTick) _closeEndedTrip(day, clock.simTime);
+      return;
     }
     // A new day, a new map (theme) or another line: push the network and the line again.
     if (!identical(day, _networkShown) || shown != _lineShown) {
@@ -299,12 +317,19 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
       nearby: running.where((v) => !always(v)),
     );
     if (uiTick) {
+      // Surface lines drawn besides the shown one: close-up vehicles and the tracked vehicle,
+      // which is drawn even far out (ADR 0006: the panel names those with estimated times).
+      final drawn = {
+        ...feed.nearbyLines,
+        for (final v in running)
+          if (v.tripId == tracked && v.trip.mode != TransitMode.metro) v.lineId,
+      };
       ref
           .read(nearbyEstimatedLinesProvider.notifier)
           .set(
             day.schedule.feedCoversDate
                 ? ([
-                    for (final line in feed.nearbyLines)
+                    for (final line in drawn)
                       if (day.schedule.sources[line] == TimetableSource.synthetic) line,
                   ]..sort(compareLineIds))
                 : const [],

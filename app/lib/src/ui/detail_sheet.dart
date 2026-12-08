@@ -306,6 +306,15 @@ class VehicleDetails extends ConsumerWidget {
             ),
           ],
         ),
+        // ADR 0006: under a valid feed, a line past its coverage says why its times are marked.
+        if (day.schedule.feedCoversDate && approx.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              l.noticeLineEstimated,
+              style: TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn),
+            ),
+          ),
         const SizedBox(height: 10),
         Row(
           children: [

@@ -47,6 +47,9 @@ class FakeMap implements TransitMapController {
   @override
   Future<void> markPlace(double? lat, double? lon) async => marks.add(lat == null || lon == null ? null : (lat, lon));
 
+  /// False: the platform map never gets ready (no WebGL, or its style did not load).
+  bool ready = true;
+
   /// Taps the map: what the platform map would report for a tap on [hit].
   void Function(MapHit hit)? tap;
 
@@ -77,6 +80,7 @@ class _FakeMapViewState extends State<_FakeMapView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!widget.map.ready) return;
       widget.onReady(widget.map);
       widget.onBounds(const GeoBounds(south: 45.38, west: 9.04, north: 45.56, east: 9.32));
     });

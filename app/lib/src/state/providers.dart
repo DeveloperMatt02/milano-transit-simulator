@@ -107,9 +107,9 @@ class FeedStatsNotifier extends Notifier<FeedStats?> {
   void set(FeedStats stats) => state = stats;
 }
 
-/// Lines with estimated times whose vehicles the map draws only because the view is close
-/// (every surface vehicle in a small visible area): the status panel names them, as it
-/// names the shown line (ADR 0006).
+/// Surface lines with estimated times whose vehicles the map draws besides the shown line:
+/// because the view is close (every surface vehicle in a small visible area), or because one is
+/// followed. The status panel names them, as it names the shown line (ADR 0006).
 final nearbyEstimatedLinesProvider = NotifierProvider<NearbyEstimatedLinesNotifier, List<String>>(
   NearbyEstimatedLinesNotifier.new,
 );

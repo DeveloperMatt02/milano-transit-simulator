@@ -39,8 +39,9 @@ Future<FakeMap> _pumpApp(
   double Function()? monotonicMs,
   Preferences? preferences,
   bool simulation = false,
+  bool mapReady = true,
 }) async {
-  final map = FakeMap();
+  final map = FakeMap()..ready = mapReady;
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
@@ -309,6 +310,49 @@ void main() {
     });
   });
 
+  group('without a map (no WebGL, or its style did not load)', () {
+    // F4 review (Gemini #7): the frame loop stopped before these checks when the map was missing.
+    ProviderContainer container(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+
+    testWidgets('the details of a vehicle still close when its trip ends', (tester) async {
+      var now = DateTime.utc(2026, 12, 9, 7);
+      await _pumpApp(tester, now: now, clock: () => now, mapReady: false);
+      final c = container(tester);
+      final day = c.read(serviceDayProvider(c.read(serviceDateProvider))).value!;
+      final trip = day.engine.activeVehicles(c.read(simTimeProvider)).first.tripId;
+      c.read(selectionProvider.notifier).select(VehicleSelection(trip));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(VehicleDetails), findsOneWidget);
+      now = now.add(const Duration(hours: 3)); // no metro trip lasts that long
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.byType(VehicleDetails), findsNothing);
+      expect(c.read(selectionProvider), isNull);
+    });
+
+    testWidgets('a day that hides the shown line still clears it', (tester) async {
+      await _pumpApp(
+        tester,
+        now: DateTime.utc(2026, 11, 2, 8), // fixture expired: tram 2 estimated
+        gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache),
+        mapReady: false,
+      );
+      final c = container(tester);
+      c.read(shownLineProvider.notifier).show('2');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(c.read(shownLineProvider), '2');
+      c.read(simControlsProvider.notifier).setDate(CivilDate(2026, 10, 6)); // valid feed, no tram 2
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(c.read(shownLineProvider), isNull);
+      expect(c.read(selectionProvider), isNull);
+    });
+  });
+
   testWidgets('time travel: real time off, next Saturday, a scenario, 60×, back to real time', (tester) async {
     tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
@@ -476,6 +520,17 @@ void main() {
       final (_, padding) = map.fits.single;
       expect(412 - padding.vertical, greaterThanOrEqualTo(120));
       expect(892 - padding.horizontal, greaterThanOrEqualTo(120));
+    });
+
+    testWidgets('the same line chosen again after the map moved: the camera fits it again', (tester) async {
+      final map = await phone(tester);
+      await chooseFromList(tester, '90', '90');
+      final fits = map.fits.length;
+      expect(fits, greaterThan(0));
+      map.reportBounds!(const GeoBounds(south: 45.60, west: 9.30, north: 45.65, east: 9.40));
+      await settle(tester);
+      await chooseFromList(tester, '90', '90');
+      expect(map.fits, hasLength(fits + 1));
     });
 
     testWidgets('a tap on a stop of the shown line opens its board', (tester) async {
@@ -696,6 +751,37 @@ void main() {
     });
   });
 
+  testWidgets('a tracked vehicle of a line with estimated times: named in the panel, the notice in its details', (
+    tester,
+  ) async {
+    // F4 review (Gemini #3): far out the tram is drawn only because it is followed, so the
+    // panel did not name its line and the details had no notice.
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final en = lookupAppLocalizations(const Locale('en'));
+    final map = await _pumpApp(
+      tester,
+      now: DateTime.utc(2026, 10, 9, 8), // tram 15 past its coverage
+      gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache),
+    );
+    final c = ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+    final day = c.read(serviceDayProvider(c.read(serviceDateProvider))).value!;
+    final tram = day.engine.activeVehicles(c.read(simTimeProvider)).firstWhere((v) => v.lineId == '15');
+    map.tap!(FeatureHit(tripIds: [tram.tripId], lat: tram.lat, lon: tram.lon));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    final drawn = [
+      for (final f in map.vehicles.last['features'] as List<Json>)
+        if ((f['properties'] as Json)['l'] == '15') f,
+    ];
+    expect(drawn, hasLength(1)); // the view is wide: only the tracked tram
+    expect(find.byType(VehicleDetails), findsOneWidget);
+    expect(find.text(en.noticeLineEstimated), findsOneWidget);
+    expect(find.textContaining('Estimated times on 15'), findsOneWidget);
+  });
+
   group('panels over the map (on the web its clicks, drags and wheel would reach the map too)', () {
     final en = lookupAppLocalizations(const Locale('en'));
     Finder interceptorOver(Finder child) => find.ancestor(of: child, matching: find.byType(PointerInterceptor));
@@ -762,6 +848,29 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(map.marks.last, isNull);
+    });
+
+    testWidgets('the same station found again after the map moved: the camera goes back to it', (tester) async {
+      // F4 review (Gemini #15): the second search left the camera where the user had moved it.
+      final map = await search(tester, 'duomo');
+      await tester.tap(find.text('Duomo').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      final moves = map.focuses.length;
+      map.reportBounds!(const GeoBounds(south: 45.60, west: 9.30, north: 45.65, east: 9.40));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip(en.searchOpen));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.enterText(find.byType(TextField), 'duomo');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Duomo').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(map.focuses, hasLength(moves + 1));
+      expect(map.focuses.last.$3, 15);
     });
 
     testWidgets('surface stops too: the board of a stop that the map does not draw', (tester) async {
