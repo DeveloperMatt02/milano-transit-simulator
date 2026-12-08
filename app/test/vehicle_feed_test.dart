@@ -191,7 +191,7 @@ void main() {
       final feed = VehicleFeed((c) async => pushed.add(c))..bounds = close;
       // Margin: 0.004° of latitude.
       feed.frame(
-        [_at(45.30, 9.0)],
+        [_at(45.465, 9.18)],
         _palette,
         nearby: [
           _at(45.46, 9.19, trip: _tram),
@@ -200,11 +200,31 @@ void main() {
         ],
       );
       expect(_coordinates(pushed.single), [
-        [9.0, 45.30],
+        [9.18, 45.465],
         [9.19, 45.46],
         [9.19, 45.477],
       ]);
       expect(feed.nearbyLines, {'15'});
+    });
+
+    test('close up, the vehicles always shown are culled to the area too, except the tracked one', () {
+      final pushed = <Json>[];
+      final feed = VehicleFeed((c) async => pushed.add(c))..bounds = close;
+      final far = Trip(
+        id: 'T3',
+        lineId: 'M2',
+        mode: TransitMode.metro,
+        from: 'A',
+        to: 'B',
+        stopIds: const ['a', 'b'],
+        arrivals: Int32List.fromList([0, 100]),
+        departures: Int32List.fromList([0, 100]),
+      );
+      feed.frame([_at(45.30, 9.0), _at(45.465, 9.18), _at(45.55, 9.3, trip: far)], _palette, tracked: 'T3');
+      expect(_coordinates(pushed.single), [
+        [9.18, 45.465],
+        [9.3, 45.55],
+      ]);
     });
 
     test('not drawn in a wider view, nor before the first camera event', () {

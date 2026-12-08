@@ -7,9 +7,10 @@
 /// - one update in flight: a frame that finds the previous update still running is skipped;
 /// - adaptive cadence: every frame while updates fit the frame budget, 10 Hz when they do not.
 ///
-/// The vehicles always shown (the metro, the chosen line, the tracked vehicle) come first; the
-/// other surface vehicles ("nearby") only when the map shows a small area ([nearbyMaxKm2]):
-/// those inside it plus the margin, and only up to the points left.
+/// The other surface vehicles ("nearby") are drawn only when the map shows a small area
+/// ([nearbyMaxKm2]). Then every vehicle is culled to that area plus the margin, the tracked one
+/// excepted: the vehicles always shown (the metro, the chosen line) first, the nearby ones in
+/// the points left.
 library;
 
 import 'dart:async';
@@ -54,8 +55,10 @@ typedef PushVehicles = Future<void> Function(Json featureCollection);
 /// Largest visible area (km²) in which every surface vehicle is drawn. On the real feed
 /// (release 426, a weekday, peak at 08:10 with 1,222 vehicles running), the busiest view of
 /// 20 km² anywhere in Milan, grown by the 20% margin, holds at most 434 vehicles, metro
-/// included: under [VehicleFeed.maxPoints] with room to spare. 25 km² already reaches 505. On a
-/// 412×892 phone 20 km² is about zoom 12.9; on a 1920×1080 screen, about zoom 14.1.
+/// included; 25 km² already reaches 505. Close up the feed culls every vehicle to that area, so
+/// this is what it pushes, under [VehicleFeed.maxPoints] with room for the tracked vehicle. (The
+/// metro of the whole city, 145 trains at the peak, plus the surface vehicles of the area would
+/// reach 510.) On a 412×892 phone 20 km² is about zoom 12.9; on a 1920×1080 screen, about 14.1.
 const nearbyMaxKm2 = 20.0;
 
 class VehicleFeed {
@@ -112,9 +115,9 @@ class VehicleFeed {
   double get averageUpdateMs => _avgMs;
 
   /// Called every frame with the vehicles to show. The [tracked] vehicle is always pushed, even
-  /// outside the visible area or beyond [maxPoints]. [nearby] vehicles (not among [vehicles])
-  /// are added inside [nearbyArea], in the points [vehicles] leave. With a [highlight] line, the
-  /// other vehicles are drawn faded.
+  /// outside the visible area or beyond [maxPoints]. Inside [nearbyArea] (close up) every vehicle
+  /// is culled to it, and the [nearby] vehicles (not among [vehicles]) fill the points
+  /// [vehicles] leave. With a [highlight] line, the other vehicles are drawn faded.
   void frame(
     Iterable<VehicleState> vehicles,
     TransitPalette palette, {
@@ -131,10 +134,11 @@ class VehicleFeed {
     if (last != null && now - last < interval) return;
 
     final all = vehicles.toList();
-    final area = all.length <= maxPoints ? null : bounds?.expanded(margin);
+    final near = nearbyArea;
+    // Close up, every vehicle is culled to the area; farther out, only above maxPoints.
+    final area = near ?? (all.length <= maxPoints ? null : bounds?.expanded(margin));
     final visible = area == null ? all : [...all.where((v) => area.contains(v.lat, v.lon))];
     var shown = thin(visible, maxPoints);
-    final near = nearbyArea;
     if (near != null && shown.length < maxPoints) {
       final extra = thin([...nearby.where((v) => near.contains(v.lat, v.lon))], maxPoints - shown.length);
       nearbyLines = {for (final v in extra) v.lineId};

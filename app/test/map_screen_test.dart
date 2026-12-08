@@ -599,14 +599,16 @@ void main() {
       expect(surface.length, greaterThan(10));
       expect(pushed.length, lessThanOrEqualTo(500));
       final area = close.expanded(0.2);
-      expect(surface.every((f) => area.contains(at(f).$1, at(f).$2)), isTrue);
+      // Close up, the metro too is drawn only around the view.
+      expect(pushed.every((f) => area.contains(at(f).$1, at(f).$2)), isTrue);
       expect(pushed.every((f) => prop(f, 'o') == 1.0), isTrue);
 
-      container(tester).read(shownLineProvider.notifier).show('90');
+      final line = prop(surface.first, 'l')! as String;
+      container(tester).read(shownLineProvider.notifier).show(line);
       await frames(tester, 4);
       final faded = {for (final f in features(map.vehicles.last)) prop(f, 'l'): prop(f, 'o')};
-      expect(faded['90'], 1.0);
-      expect(faded.entries.where((e) => e.key != '90').every((e) => e.value == 0.35), isTrue);
+      expect(faded[line], 1.0);
+      expect(faded.entries.where((e) => e.key != line).every((e) => e.value == 0.35), isTrue);
 
       container(tester).read(shownLineProvider.notifier).hide();
       map.reportBounds!(wide);
