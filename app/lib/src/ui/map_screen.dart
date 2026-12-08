@@ -65,7 +65,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   String? _lineShown;
   String? _lineFocused;
 
-  /// The status panel with the shown line's chip, and the time travel bar, as laid out last.
+  /// Where the status panel (with the shown line's chip) and the time travel bar show, as laid
+  /// out last: their scroll views, not their content, which can be taller with large text.
   final _topPanelKey = GlobalKey();
   final _timelineKey = GlobalKey();
 
@@ -80,7 +81,11 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
   /// when it stands beside the time travel bar); the details on the right (wide) or in the lower
   /// half (phone); the time travel bar at the bottom. Computed when needed, not at build time:
   /// the first camera move comes in the frame after the selection, before the next build.
-  EdgeInsets _covered({required bool details}) {
+  /// Shrunk, keeping its proportions, so that at least 120 dp stay free each way (large text on a
+  /// small phone with the details open would leave none, and the camera would keep moving).
+  EdgeInsets _covered({required bool details}) => fitPadding(_measuredCover(details: details), _mapSize);
+
+  EdgeInsets _measuredCover({required bool details}) {
     final top = _rectOf(_topPanelKey);
     final timeline = _rectOf(_timelineKey);
     final bottom = timeline == null ? 0.0 : math.max(0.0, _mapSize.height - timeline.top);
@@ -357,8 +362,9 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: _Panels(
+                  topKey: _topPanelKey,
+                  timelineKey: _timelineKey,
                   top: Column(
-                    key: _topPanelKey,
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -371,7 +377,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
                   ),
                   timeline: ref.watch(simControlsProvider.select((c) => c.realTime))
                       ? null
-                      : PointerInterceptor(key: _timelineKey, child: const TimelineBar()),
+                      : PointerInterceptor(child: const TimelineBar()),
                 ),
               ),
             ),
@@ -393,12 +399,16 @@ bool _panelsSideBySide(Size size) => size.width >= 720 && size.height < 560;
 /// text makes it taller than its share. Only the panels take pointers: the gap between them is
 /// the map's.
 class _Panels extends StatelessWidget {
-  const _Panels({required this.top, required this.timeline});
+  const _Panels({required this.top, required this.timeline, required this.topKey, required this.timelineKey});
 
   final Widget top;
   final Widget? timeline;
 
-  static Widget _scrolling(Widget child) => SingleChildScrollView(child: child);
+  /// On the panels' scroll views: what the screen shows of them, for the camera.
+  final GlobalKey topKey;
+  final GlobalKey timelineKey;
+
+  static Widget _scrolling(Widget child, Key key) => SingleChildScrollView(key: key, child: child);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -407,11 +417,14 @@ class _Panels extends StatelessWidget {
         alignment: Alignment.topLeft,
         widthFactor: 1,
         heightFactor: 1,
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: _scrolling(top)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: _scrolling(top, topKey)),
       );
       final bar = timeline;
       if (bar == null) return Align(alignment: Alignment.topLeft, child: topPanel);
-      final timelinePanel = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _scrolling(bar));
+      final timelinePanel = ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: _scrolling(bar, timelineKey),
+      );
       if (_panelsSideBySide(MediaQuery.sizeOf(context))) {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
