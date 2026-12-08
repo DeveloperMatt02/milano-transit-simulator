@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart' show Locale, ThemeMode;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -79,6 +80,8 @@ class FeedStats {
     required this.interval,
     required this.skipped,
     required this.failed,
+    this.viewKm2,
+    this.nearby = 0,
   });
 
   /// Time to compute the positions of every running vehicle (`activeVehicles`), average per frame.
@@ -88,6 +91,11 @@ class FeedStats {
   final Duration interval;
   final int skipped;
   final int failed;
+
+  /// Visible area (null before the first camera event) and the surface vehicles drawn because
+  /// it is small enough: for trying the threshold on a phone.
+  final double? viewKm2;
+  final int nearby;
 }
 
 final feedStatsProvider = NotifierProvider<FeedStatsNotifier, FeedStats?>(FeedStatsNotifier.new);
@@ -97,6 +105,23 @@ class FeedStatsNotifier extends Notifier<FeedStats?> {
   FeedStats? build() => null;
 
   void set(FeedStats stats) => state = stats;
+}
+
+/// Lines with estimated times whose vehicles the map draws only because the view is close
+/// (every surface vehicle in a small visible area): the status panel names them, as it
+/// names the shown line (ADR 0006).
+final nearbyEstimatedLinesProvider = NotifierProvider<NearbyEstimatedLinesNotifier, List<String>>(
+  NearbyEstimatedLinesNotifier.new,
+);
+
+class NearbyEstimatedLinesNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => const [];
+
+  /// [lines] sorted; the panel rebuilds only when they change.
+  void set(List<String> lines) {
+    if (!listEquals(lines, state)) state = lines;
+  }
 }
 
 /// Diagnostics shown under the status panel (tap the panel): for measuring on a phone.

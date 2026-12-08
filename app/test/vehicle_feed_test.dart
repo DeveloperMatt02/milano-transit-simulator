@@ -110,7 +110,7 @@ void main() {
   test('vehicle features carry the theme colour (metro by line, surface by mode), line and trip', () {
     final json = vehiclesGeoJson([_at(45.45, 9.2), _at(45.46, 9.2, trip: _tram)], _palette);
     final [metro, tram] = [for (final f in json['features'] as List<Json>) f['properties'] as Json];
-    expect(metro, {'c': '#E2231A', 'l': 'M1', 't': 'T1', 's': false});
+    expect(metro, {'c': '#E2231A', 'l': 'M1', 't': 'T1', 's': false, 'o': 1.0});
     expect(tram['c'], '#E07800');
     final dark = vehiclesGeoJson([_at(45.45, 9.2)], noordaDark)['features'] as List<Json>;
     expect((dark.single['properties'] as Json)['c'], '#E0261C');
@@ -164,5 +164,74 @@ void main() {
     }
     expect(feed.averageUpdateMs, lessThan(10));
     expect(feed.interval, Duration.zero);
+  });
+
+  test('with a line shown, the other vehicles fade; the tracked one does not', () {
+    List<Object?> opacity(Json json) => [
+      for (final f in json['features'] as List<Json>) (f['properties'] as Json)['o'],
+    ];
+    final vehicles = [_at(45.45, 9.2), _at(45.46, 9.2, trip: _tram)];
+    expect(opacity(vehiclesGeoJson(vehicles, _palette, highlight: '15')), [0.35, 1.0]);
+    expect(opacity(vehiclesGeoJson(vehicles, _palette, highlight: '15', tracked: 'T1')), [1.0, 1.0]);
+    expect(opacity(vehiclesGeoJson(vehicles, _palette)), [1.0, 1.0]);
+  });
+
+  group('nearby vehicles (every surface vehicle in a close view)', () {
+    // About 2.2 × 3.1 km around the Duomo.
+    const close = GeoBounds(south: 45.454, west: 9.17, north: 45.474, east: 9.21);
+
+    test('area of the visible box', () {
+      expect(close.areaKm2, closeTo(6.95, 0.01));
+      expect(_milan.areaKm2, closeTo(173.9, 0.1));
+      expect(nearbyMaxKm2, 20);
+    });
+
+    test('drawn inside a close view plus the margin, after the vehicles always shown', () {
+      final pushed = <Json>[];
+      final feed = VehicleFeed((c) async => pushed.add(c))..bounds = close;
+      // Margin: 0.004° of latitude.
+      feed.frame(
+        [_at(45.30, 9.0)],
+        _palette,
+        nearby: [
+          _at(45.46, 9.19, trip: _tram),
+          _at(45.477, 9.19, trip: _tram),
+          _at(45.49, 9.19, trip: _tram),
+        ],
+      );
+      expect(_coordinates(pushed.single), [
+        [9.0, 45.30],
+        [9.19, 45.46],
+        [9.19, 45.477],
+      ]);
+      expect(feed.nearbyLines, {'15'});
+    });
+
+    test('not drawn in a wider view, nor before the first camera event', () {
+      for (final bounds in [_milan, null]) {
+        final pushed = <Json>[];
+        final feed = VehicleFeed((c) async => pushed.add(c))..bounds = bounds;
+        feed.frame([_at(45.45, 9.2)], _palette, nearby: [_at(45.46, 9.19, trip: _tram)]);
+        expect(_coordinates(pushed.single), [
+          [9.2, 45.45],
+        ], reason: '$bounds');
+        expect(feed.nearbyLines, isEmpty);
+      }
+    });
+
+    test('only in the points left: the vehicles always shown are not thinned for them', () {
+      final pushed = <Json>[];
+      final feed = VehicleFeed((c) async => pushed.add(c), maxPoints: 3)..bounds = close;
+      feed.frame(
+        [_at(45.46, 9.18), _at(45.465, 9.18)],
+        _palette,
+        nearby: [for (var i = 0; i < 4; i++) _at(45.46, 9.19 + i * 0.001, trip: _tram)],
+      );
+      expect(_coordinates(pushed.single), [
+        [9.18, 45.46],
+        [9.18, 45.465],
+        [9.19, 45.46],
+      ]);
+    });
   });
 }

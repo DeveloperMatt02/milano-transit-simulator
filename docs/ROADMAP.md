@@ -48,8 +48,7 @@ Every phase ends with: tests green, an independent code review, docs updated, an
 | 2026-12-05 | On the web, maplibre_gl loads maplibre-gl-js 6.4.1 from unpkg without SRI, while the Lite app has pinned its CDN resources with SRI since F1. Host it with the site or pin it with SRI | Before F5 |
 | 2026-12-05 | Without WebGL the Flutter map shows nothing, while the Lite app falls back to raster tiles. Show at least a message | F4, robustness and accessibility step |
 | 2026-12-05 | The Lite app's interface sounds (`settings.sound`) are not ported to the Flutter app so far: keep them out, or port them | Before F4 closes |
-| 2026-12-07 | The Flutter map shows the metro's vehicles and those of the line chosen from the list, as the Lite app's two views. PRODUCT.md's positioning and ADR 0005's culling point to every surface vehicle at once: the author decides, and it is a one-line change | Before F4 closes |
-| 2026-12-07 | The datasets on Pages come from `main`'s F1 builder, which does not write `all_routes`: until F3 is merged, lines missing from the feed are estimated instead of hidden (ADR 0006), and the real-data check "lines without data" fails on them | When F3 is merged |
+| 2026-12-07 | The datasets on Pages come from `main`'s F1 builder, which does not write `all_routes`: until F3 is merged, lines missing from the feed are estimated instead of hidden (ADR 0006): listed, and drawn close up with estimated vehicles (line 94 on release 426), and the real-data check "lines without data" fails on them | When F3 is merged |
 | 2026-12-05 | 4 October as a national holiday from 2026 ([F3 review L5](reviews/F3-dart-core-review.md)): verify the law and ATM's timetable that day, then add it to the calendar (Dart and JS together, parity) | Before 2027-10-04 (2026-10-04 was a Sunday) |
 
 ## Known constraints

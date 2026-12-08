@@ -42,8 +42,9 @@ class FakeMap implements TransitMapController {
   /// Taps the map: what the platform map would report for a tap on [hit].
   void Function(MapHit hit)? tap;
 
-  /// Reports a visible area, as the platform map does when the camera stops.
-  void Function(GeoBounds bounds)? reportBounds;
+  /// Reports a visible area, as the platform map does when the camera stops (or, `moving`,
+  /// while it moves).
+  void Function(GeoBounds bounds, {bool moving})? reportBounds;
 
   TransitMapBuilder get builder => ({required onReady, required onBounds, required onTap}) {
     tap = onTap;
@@ -57,7 +58,7 @@ class _FakeMapView extends StatefulWidget {
 
   final FakeMap map;
   final void Function(TransitMapController) onReady;
-  final void Function(GeoBounds) onBounds;
+  final void Function(GeoBounds bounds, {bool moving}) onBounds;
 
   @override
   State<_FakeMapView> createState() => _FakeMapViewState();

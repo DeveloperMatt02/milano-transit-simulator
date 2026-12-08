@@ -22,6 +22,16 @@ void main() {
   });
 
   group('camera', () {
+    test('the zoom that shows 20 km²: about 12.9 on a phone, 14.1 on a large screen', () {
+      expect(zoomShowingArea(const Size(412, 892), 20, lat: milanLat), closeTo(12.86, 0.01));
+      expect(zoomShowingArea(const Size(1920, 1080), 20, lat: milanLat), closeTo(14.11, 0.01));
+      // Four times the area: one zoom level less.
+      expect(
+        zoomShowingArea(const Size(412, 892), 80, lat: milanLat),
+        closeTo(zoomShowingArea(const Size(412, 892), 20, lat: milanLat) - 1, 1e-9),
+      );
+    });
+
     test('no offset: the point is the centre; an offset up puts the centre south of it', () {
       expect(centreShowingAt(45.46, 9.19, 14, Offset.zero), (45.46, 9.19));
       final (lat, lon) = centreShowingAt(45.46, 9.19, 14, const Offset(-100, -200));

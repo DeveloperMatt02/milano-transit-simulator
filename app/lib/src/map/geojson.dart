@@ -111,20 +111,24 @@ Json metroStationsGeoJson(ServiceDay day, TransitPalette palette) => featureColl
     },
 ]);
 
-/// Vehicles: colour in `c`, line in `l`, trip in `t`, `s` true for the tracked one.
-Json vehiclesGeoJson(Iterable<VehicleState> vehicles, TransitPalette palette, {String? tracked}) => featureCollection([
-  for (final v in vehicles)
-    {
-      'type': 'Feature',
-      'geometry': {
-        'type': 'Point',
-        'coordinates': [v.lon, v.lat],
-      },
-      'properties': {
-        'c': cssHex(palette.lineColor(v.lineId, v.trip.mode)),
-        'l': v.lineId,
-        't': v.tripId,
-        's': v.tripId == tracked,
-      },
-    },
-]);
+/// Vehicles: colour in `c`, line in `l`, trip in `t`, `s` true for the tracked one, opacity in
+/// `o`.
+Json vehiclesGeoJson(Iterable<VehicleState> vehicles, TransitPalette palette, {String? tracked, String? highlight}) =>
+    featureCollection([
+      for (final v in vehicles)
+        {
+          'type': 'Feature',
+          'geometry': {
+            'type': 'Point',
+            'coordinates': [v.lon, v.lat],
+          },
+          'properties': {
+            'c': cssHex(palette.lineColor(v.lineId, v.trip.mode)),
+            'l': v.lineId,
+            't': v.tripId,
+            's': v.tripId == tracked,
+            // Opacity: with a line shown, the vehicles of other lines fade as the metro lines do.
+            'o': highlight == null || v.lineId == highlight || v.tripId == tracked ? 1.0 : 0.35,
+          },
+        },
+    ]);

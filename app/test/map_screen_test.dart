@@ -564,6 +564,122 @@ void main() {
     });
   });
 
+  group('surface vehicles nearby', () {
+    // About 2.2 × 3.1 km around the Duomo: close enough for every surface vehicle.
+    const close = GeoBounds(south: 45.454, west: 9.17, north: 45.474, east: 9.21);
+    const wide = GeoBounds(south: 45.38, west: 9.04, north: 45.56, east: 9.32);
+
+    List<Json> features(Json collection) => collection['features'] as List<Json>;
+    Object? prop(Json feature, String key) => (feature['properties'] as Json)[key];
+    bool metro(Json feature) => (prop(feature, 'l')! as String).startsWith('M');
+    (double, double) at(Json feature) {
+      final [lon, lat] = (feature['geometry'] as Json)['coordinates'] as List<double>;
+      return (lat, lon);
+    }
+
+    ProviderContainer container(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+
+    Future<void> frames(WidgetTester tester, [int count = 3]) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    testWidgets('close up every surface vehicle in view, the shown line standing out; farther out the metro only', (
+      tester,
+    ) async {
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+      expect(features(map.vehicles.last).every(metro), isTrue);
+
+      map.reportBounds!(close);
+      await frames(tester);
+      final pushed = features(map.vehicles.last);
+      final surface = [...pushed.where((f) => !metro(f))];
+      expect(surface.length, greaterThan(10));
+      expect(pushed.length, lessThanOrEqualTo(500));
+      final area = close.expanded(0.2);
+      expect(surface.every((f) => area.contains(at(f).$1, at(f).$2)), isTrue);
+      expect(pushed.every((f) => prop(f, 'o') == 1.0), isTrue);
+
+      container(tester).read(shownLineProvider.notifier).show('90');
+      await frames(tester, 4);
+      final faded = {for (final f in features(map.vehicles.last)) prop(f, 'l'): prop(f, 'o')};
+      expect(faded['90'], 1.0);
+      expect(faded.entries.where((e) => e.key != '90').every((e) => e.value == 0.35), isTrue);
+
+      container(tester).read(shownLineProvider.notifier).hide();
+      map.reportBounds!(wide);
+      await frames(tester);
+      expect(features(map.vehicles.last).every(metro), isTrue);
+    });
+
+    testWidgets('while the map is dragged the vehicles follow the area, the camera leaves the tracked one', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+      // A metro train north of the Duomo, in the part of the fake's area the panels leave free.
+      final train = features(map.vehicles.last).firstWhere((f) => at(f).$1 > 45.48 && at(f).$1 < 45.51);
+      final (lat, lon) = at(train);
+      map.tap!(FeatureHit(tripIds: [prop(train, 't')! as String], lat: lat, lon: lon));
+      await frames(tester, 14); // past the wait after the camera move
+      expect(map.focuses, hasLength(1));
+
+      // Dragged to the Duomo, finger still down: the train is out of sight, the camera stays.
+      map.reportBounds!(close, moving: true);
+      await frames(tester);
+      expect(map.focuses, hasLength(1));
+      expect(features(map.vehicles.last).where((f) => !metro(f)), isNotEmpty);
+
+      // Released there: the camera goes back to the train.
+      map.reportBounds!(close);
+      await frames(tester);
+      expect(map.focuses, hasLength(2));
+    });
+
+    testWidgets('following a vehicle on a large screen zooms in enough to keep the others drawn', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final map = await _pumpApp(tester, now: DateTime.utc(2026, 12, 9, 7));
+      final train = features(map.vehicles.last).first;
+      final (lat, lon) = at(train);
+      map.tap!(FeatureHit(tripIds: [prop(train, 't')! as String], lat: lat, lon: lon));
+      await frames(tester);
+      expect(map.focuses.single.$3, closeTo(14.2, 1e-9)); // 20 km² at zoom 14.11
+    });
+
+    testWidgets('a line with estimated times drawn nearby is named in the status panel', (tester) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Tram 15 is past its coverage on 9 October (ADR 0006: estimated times).
+      final map = await _pumpApp(
+        tester,
+        now: DateTime.utc(2026, 10, 9, 8),
+        gtfs: GtfsLoad(fixtureGtfs(), GtfsOrigin.cache),
+      );
+      final c = container(tester);
+      final day = c.read(serviceDayProvider(c.read(serviceDateProvider))).value!;
+      final tram = day.engine.activeVehicles(c.read(simTimeProvider)).firstWhere((v) => v.lineId == '15');
+      expect(find.textContaining('Estimated times on 15'), findsNothing);
+
+      map.reportBounds!(
+        GeoBounds(south: tram.lat - 0.01, west: tram.lon - 0.014, north: tram.lat + 0.01, east: tram.lon + 0.014),
+      );
+      await frames(tester);
+      expect(features(map.vehicles.last).any((f) => prop(f, 'l') == '15'), isTrue);
+      expect(find.textContaining('Estimated times on 15'), findsOneWidget);
+
+      map.reportBounds!(wide);
+      await frames(tester);
+      expect(find.textContaining('Estimated times on 15'), findsNothing);
+    });
+  });
+
   group('search', () {
     final en = lookupAppLocalizations(const Locale('en'));
 

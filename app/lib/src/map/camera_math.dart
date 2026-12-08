@@ -11,6 +11,13 @@ import 'vehicle_feed.dart';
 /// Degrees of longitude per logical pixel at [zoom] (MapLibre's 512-pixel tiles).
 double lonPerPixel(double zoom) => 360 / (512 * math.pow(2, zoom));
 
+/// The zoom at which a map view of [size] logical pixels shows [km2] square kilometres at
+/// latitude [lat] (MapLibre's 512-pixel tiles).
+double zoomShowingArea(Size size, double km2, {required double lat}) {
+  final metresPerPixelAtZoom0 = 40075016.686 * math.cos(lat * math.pi / 180) / 512;
+  return math.log(metresPerPixelAtZoom0 * math.sqrt(size.width * size.height / (km2 * 1e6))) / math.ln2;
+}
+
 /// The map centre that puts ([lat], [lon]) at [offset] pixels from the centre of the map view
 /// (positive x to the right, positive y downwards), at [zoom]. Small offsets: the latitude scale
 /// is taken at [lat].

@@ -19,7 +19,8 @@ abstract interface class TransitMapController {
   Future<void> setVehicles(Json vehicles);
 
   /// Moves the camera so that ([lat], [lon]) shows at [offset] pixels from the centre of the
-  /// view (the centre of the area the panels leave free), at [zoom] or at the current zoom.
+  /// view (the centre of the area the panels leave free), at the current zoom or, if it is
+  /// lower, at [zoom] (the camera never zooms out to focus).
   Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero});
 
   /// Rings the selected station or stop (surface stops are not drawn otherwise); null clears it.
@@ -55,10 +56,11 @@ class NothingHit extends MapHit {
 }
 
 /// Builds the map widget. [onReady] is called once sources and layers can be changed;
-/// [onBounds] whenever the camera stops, with the visible area; [onTap] for every tap.
+/// [onBounds] with the visible area whenever the camera stops, and a few times a second while
+/// it moves (`moving` true: not where it will rest); [onTap] for every tap.
 typedef TransitMapBuilder = Widget Function({
   required void Function(TransitMapController controller) onReady,
-  required void Function(GeoBounds bounds) onBounds,
+  required void Function(GeoBounds bounds, {bool moving}) onBounds,
   required void Function(MapHit hit) onTap,
 });
 

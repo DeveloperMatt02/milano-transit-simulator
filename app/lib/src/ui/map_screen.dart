@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -43,6 +44,10 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
 
   /// Map view size (from the last build): the camera keeps a tracked vehicle out of the panels.
   Size _mapSize = Size.zero;
+
+  /// Where the camera last came to rest (the feed gets the area while it moves too): a vehicle
+  /// out of sight here brings the camera back to it, never while the user is dragging.
+  GeoBounds? _settled;
   String? _trackedFocused;
 
   /// Frame time of the last camera move whose resting place the map has not reported yet: the
@@ -86,11 +91,14 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _map = map;
     _marked = null; // a new map (or style) has no ring yet
     _feed = VehicleFeed(map.setVehicles);
+    _settled = null;
     _networkShown = null;
   }
 
-  void _onBounds(GeoBounds bounds) {
+  void _onBounds(GeoBounds bounds, {bool moving = false}) {
     _feed?.bounds = bounds;
+    if (moving) return;
+    _settled = bounds;
     _movedAt = null;
   }
 
@@ -116,9 +124,10 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     ref.read(selectionProvider.notifier).select(best.vehicle ? VehicleSelection(best.id) : StationSelection(best.id));
   }
 
-  /// Follows the tracked vehicle as the Lite app does: zoom 14 on it when it is selected, then
-  /// back on it whenever it leaves the area the panels leave free. Closes the details when its
-  /// trip has ended.
+  /// Follows the tracked vehicle as the Lite app does: zoom 14 on it when it is selected (closer
+  /// if the view would show more than [nearbyMaxKm2], so the other surface vehicles stay drawn;
+  /// never farther than the camera already is), then back on it whenever it leaves the area the
+  /// panels leave free. Closes the details when its trip has ended.
   void _follow(TransitMapController map, String? tracked) {
     if (tracked == null) {
       _trackedFocused = null;
@@ -136,12 +145,13 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     final offset = uncoveredCentreOffset(covered);
     if (_trackedFocused != tracked) {
       _trackedFocused = tracked;
-      _focus(map, vehicle.lat, vehicle.lon, zoom: 14, offset: offset);
+      final close = _mapSize.isEmpty ? 14.0 : zoomShowingArea(_mapSize, nearbyMaxKm2, lat: milanLat);
+      _focus(map, vehicle.lat, vehicle.lon, zoom: math.max(14, (close * 10).ceil() / 10), offset: offset);
       return;
     }
     final moved = _movedAt;
     if (moved != null && _now - moved < _boundsWait) return;
-    final bounds = _feed?.bounds;
+    final bounds = _settled;
     if (bounds != null &&
         _mapSize != Size.zero &&
         !uncovered(bounds, _mapSize, covered).contains(vehicle.lat, vehicle.lon)) {
@@ -210,6 +220,8 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
                 interval: feed.interval,
                 skipped: feed.skippedBusy,
                 failed: feed.failed,
+                viewKm2: feed.bounds?.areaKm2,
+                nearby: feed.nearbyCount,
               ),
             );
       }
@@ -246,14 +258,28 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     _positionsMs = _positionsMs * 0.9 + _positionsWatch.elapsedMicroseconds / 1000 * 0.1;
     final selection = ref.read(selectionProvider);
     final tracked = selection is VehicleSelection ? selection.tripId : null;
-    // The metro, the shown line and the tracked vehicle (which may belong to a line no longer
-    // shown: the camera must not follow a vehicle that is not drawn).
+    // Always the metro, the shown line and the tracked vehicle (which may belong to a line no
+    // longer shown: the camera must not follow a vehicle that is not drawn); every other surface
+    // vehicle when the view is close (the feed decides).
+    bool always(VehicleState v) => v.trip.mode == TransitMode.metro || v.lineId == shown || v.tripId == tracked;
     feed.frame(
-      running.where((v) => v.trip.mode == TransitMode.metro || v.lineId == shown || v.tripId == tracked),
+      running.where(always),
       _palette,
       tracked: tracked,
+      highlight: shown,
+      nearby: running.where((v) => !always(v)),
     );
     if (uiTick) {
+      ref
+          .read(nearbyEstimatedLinesProvider.notifier)
+          .set(
+            day.schedule.feedCoversDate
+                ? ([
+                    for (final line in feed.nearbyLines)
+                      if (day.schedule.sources[line] == TimetableSource.synthetic) line,
+                  ]..sort(compareLineIds))
+                : const [],
+          );
       _follow(map, tracked);
       _markSelectedPlace(map, day, selection);
       _fitSelectedLine(map, day, selection);
@@ -357,6 +383,8 @@ class _Status extends ConsumerWidget {
                     value.line(shown)?.mode != TransitMode.metro &&
                     value.schedule.sources[shown] == TimetableSource.synthetic)
                   shown,
+                for (final line in ref.watch(nearbyEstimatedLinesProvider))
+                  if (line != shown) line,
               ],
         diagnostics: !ref.watch(diagnosticsProvider) || value == null
             ? null
@@ -367,6 +395,8 @@ class _Status extends ConsumerWidget {
                       'update ${stats.averageUpdateMs.toStringAsFixed(1)} ms · '
                       '${stats.interval == Duration.zero ? 'every frame' : '${stats.interval.inMilliseconds} ms'} · '
                       '${stats.skipped} frames skipped${stats.failed > 0 ? ' · ${stats.failed} failed' : ''}',
+                if (stats != null)
+                  'view ${stats.viewKm2?.toStringAsFixed(1) ?? '?'} km² · ${stats.nearby} surface vehicles close up',
                 if (value.gtfsError != null) 'GTFS error: ${value.gtfsError}',
               ].join('\n'),
       ),

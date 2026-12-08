@@ -1,4 +1,5 @@
-import 'dart:math' show Point;
+import 'dart:async';
+import 'dart:math' show Point, max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ class MapLibreTransitMap extends StatefulWidget {
   const MapLibreTransitMap({super.key, required this.onReady, required this.onBounds, required this.onTap});
 
   final void Function(TransitMapController controller) onReady;
-  final void Function(GeoBounds bounds) onBounds;
+  final void Function(GeoBounds bounds, {bool moving}) onBounds;
   final void Function(MapHit hit) onTap;
 
   @override
@@ -29,6 +30,11 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
   MapLibreMapController? _map;
   bool _layersAdded = false;
   CameraPosition _camera = const CameraPosition(target: LatLng(milanLat, milanLon), zoom: 11.5);
+
+  /// While the camera moves, the visible area is reported at most every [_moveReportEvery].
+  static const _moveReportEvery = Duration(milliseconds: 250);
+  final Stopwatch _sinceMoveReport = Stopwatch();
+  bool _reporting = false;
   late TransitPalette _palette;
 
   @override
@@ -48,6 +54,7 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
         _layersAdded = false;
       },
       onStyleLoadedCallback: _onStyleLoaded,
+      onCameraMove: _onCameraMove,
       onCameraIdle: _onCameraIdle,
       onMapClick: _onMapClick,
     );
@@ -177,6 +184,8 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
       'vehicles',
       CircleLayerProperties(
         circleColor: ['get', 'c'],
+        circleOpacity: ['get', 'o'],
+        circleStrokeOpacity: ['get', 'o'],
         // The tracked vehicle (`s`) is drawn larger, with a ring in the text colour.
         circleRadius: [
           Expressions.interpolate,
@@ -253,24 +262,41 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
     );
   }
 
+  void _onCameraMove(CameraPosition _) {
+    if (_reporting || (_sinceMoveReport.isRunning && _sinceMoveReport.elapsed < _moveReportEvery)) return;
+    _sinceMoveReport
+      ..reset()
+      ..start();
+    unawaited(_reportBounds(moving: true));
+  }
+
   Future<void> _onCameraIdle() async {
     final camera = _map?.cameraPosition;
     if (camera != null) _camera = camera;
+    _sinceMoveReport
+      ..stop()
+      ..reset();
     await _reportBounds();
   }
 
-  Future<void> _reportBounds() async {
+  Future<void> _reportBounds({bool moving = false}) async {
     final map = _map;
     if (map == null) return;
-    final region = await map.getVisibleRegion();
-    widget.onBounds(
-      GeoBounds(
-        south: region.southwest.latitude,
-        west: region.southwest.longitude,
-        north: region.northeast.latitude,
-        east: region.northeast.longitude,
-      ),
-    );
+    _reporting = true;
+    try {
+      final region = await map.getVisibleRegion();
+      widget.onBounds(
+        GeoBounds(
+          south: region.southwest.latitude,
+          west: region.southwest.longitude,
+          north: region.northeast.latitude,
+          east: region.northeast.longitude,
+        ),
+        moving: moving,
+      );
+    } finally {
+      _reporting = false;
+    }
   }
 
   @override
@@ -285,7 +311,8 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
   Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero}) async {
     final map = _map;
     if (map == null) return;
-    final z = zoom ?? map.cameraPosition?.zoom ?? _camera.zoom;
+    final current = map.cameraPosition?.zoom ?? _camera.zoom;
+    final z = zoom == null ? current : max(zoom, current);
     final (centreLat, centreLon) = centreShowingAt(lat, lon, z, offset);
     await map.animateCamera(
       CameraUpdate.newLatLngZoom(LatLng(centreLat, centreLon), z),
