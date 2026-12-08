@@ -175,10 +175,25 @@ ServiceDay buildServiceDay(DayRequest request) {
     }
   }
 
-  final composer = ScheduleComposer(synthetic: scheduler, gtfs: dataset);
-  final schedule = composer.compose(request.date);
-  final places = composer.places();
-  final engine = TransitEngine(schedule.trips, places);
+  // A dataset can parse and still fail to compose (an index out of range, a malformed
+  // pattern): the day then uses the estimated timetable, as when it does not parse at all.
+  ({DailySchedule schedule, PlaceRegistry places, TransitEngine engine}) compose(GtfsDataset? gtfs) {
+    final composer = ScheduleComposer(synthetic: scheduler, gtfs: gtfs);
+    final schedule = composer.compose(request.date);
+    final places = composer.places();
+    return (schedule: schedule, places: places, engine: TransitEngine(schedule.trips, places));
+  }
+
+  ({DailySchedule schedule, PlaceRegistry places, TransitEngine engine}) composed;
+  try {
+    composed = compose(dataset);
+  } on Object catch (error) {
+    if (dataset == null) rethrow;
+    gtfsError = '$error';
+    dataset = null;
+    composed = compose(null);
+  }
+  final (:schedule, :places, :engine) = composed;
 
   (double, double)? at(String id) {
     final place = places[id];
@@ -239,8 +254,13 @@ ServiceDay buildServiceDay(DayRequest request) {
         if (places[station.id] case final place? when station.lines.any(drawnIds.contains))
           MetroStationShape(place: place, lines: [...station.lines.where(drawnIds.contains)]),
     ],
-    feedVersion: dataset == null ? null : (feed is Map<String, dynamic> ? '${feed['version']}' : '?'),
-    feedAttribution: dataset?.meta['attribution'] as String?,
+    feedVersion: dataset == null
+        ? null
+        : (feed is Map<String, dynamic> && feed['version'] != null ? '${feed['version']}' : '?'),
+    feedAttribution: switch (dataset?.meta['attribution']) {
+      final String attribution => attribution,
+      _ => null,
+    },
     gtfsError: gtfsError,
     buildTime: watch.elapsed,
   );

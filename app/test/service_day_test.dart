@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/src/data/files.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
@@ -56,6 +58,39 @@ void main() {
     expect(day.gtfsError, isNotNull);
     expect(day.gtfsLoaded, isFalse);
     expect(day.schedule.sources['M1'], TimetableSource.synthetic);
+  });
+
+  test('a dataset that parses but cannot be composed is reported and the day is estimated', () {
+    // F4 review (Gemini #1): an index out of range passed GtfsDataset.fromJson and failed
+    // later, outside the try, leaving the app on "could not be loaded" with no timetable.
+    final timetable = jsonDecode(gtfs.timetable) as Map<String, dynamic>;
+    ((timetable['trips'] as Map<String, dynamic>)['profile'] as List<dynamic>)[0] = 99;
+    final broken = GtfsFiles(
+      meta: gtfs.meta,
+      network: gtfs.network,
+      timetable: jsonEncode(timetable),
+      shapes: gtfs.shapes,
+    );
+    final day = build(CivilDate(2026, 10, 6), files: broken);
+    expect(day.gtfsError, isNotNull);
+    expect(day.gtfsLoaded, isFalse); // so the bad copy is not saved
+    expect(day.schedule.sources['M1'], TimetableSource.synthetic);
+  });
+
+  test('meta fields of an unexpected type do not break the day', () {
+    final meta = jsonDecode(gtfs.meta) as Map<String, dynamic>;
+    meta['attribution'] = ['CC BY 4.0'];
+    (meta['feed'] as Map<String, dynamic>).remove('version');
+    final odd = GtfsFiles(
+      meta: jsonEncode(meta),
+      network: gtfs.network,
+      timetable: gtfs.timetable,
+      shapes: gtfs.shapes,
+    );
+    final day = build(CivilDate(2026, 10, 6), files: odd);
+    expect(day.schedule.sources['M1'], TimetableSource.gtfs);
+    expect(day.feedAttribution, isNull);
+    expect(day.feedVersion, '?'); // not "null"
   });
 
   test('metro lines are drawn with the coordinates the engine uses', () {
