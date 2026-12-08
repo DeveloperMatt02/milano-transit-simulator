@@ -1,0 +1,112 @@
+# F4 · Flutter app review
+
+**Scope:** branch `f4-flutter-app` from its merge-base with `origin/f3-dart-core` (`7b41c41`) to `f5cc496`: 49 commits, mostly `app/` (the Flutter app, its tests, the `app.yml` workflow) plus the F4 changes to `packages/transit_core` (ADR 0006 rule, `LineRoutes`, `decodeJsData`, the manual-clock cap, formatting), `scripts/build_gtfs.py` (`all_routes`) and the docs.
+**Date:** 2026-12-08
+**Method:** every Dart file under `app/lib` and every library change in `packages/transit_core` read in full; the builder and its Python test, the workflow, the test support code (`FakeMap`, fonts, fixtures), the manifests and the docs read for the claims they make. The Gemini review's dispositions were checked against the code at `f5cc496` for the fixes listed under §4; its findings are not reported again unless a fix is incomplete. Every suite run locally (Flutter 3.47.7 / Dart 3.13, Node, Python 3) and the CI runs checked. Suspicions were settled with probes rather than by reading alone: a temporary widget test counting service-day builds (deleted afterwards), a timing script for `LineRoutes`, a release web build in a scratch folder (the `app/build/web` folder of the earlier session was left alone), and the sources of the pinned plugins in the pub cache (`maplibre_gl` 0.27.1, `shared_preferences_web` 2.4.3). Not done: tests were not mutation-checked, nothing ran on a phone, and no real GTFS feed was available locally (the 7 real-feed tests are skipped here; CI runs them).
+
+**Independence.** This review was written by a separate session, started after the implementation, which did not write or fix any F4 code. It is the same model family as the implementing sessions, so it is independent of their reasoning but not of their model. Statements about behaviour in Chrome or on the web build below come from `STATO_transit.md` unless the method above says they were checked here.
+
+---
+
+## 1. Health check
+
+| Check | Result |
+| --- | --- |
+| `flutter analyze` (app) | no issues |
+| `flutter test` (app) | 158 pass |
+| `dart format --line-length 120` (app `lib test tool`, core) | 0 files changed |
+| `dart run tool/sync_synthetic_data.dart --check` | assets up to date with `js/data` |
+| `dart analyze --fatal-warnings` (core) | no issues |
+| `dart test` (core) | 155 pass, 7 skipped (real feed, need `GTFS_DIR`) |
+| `dart test -p node test/js_numbers_test.dart` | 2 / 2 pass |
+| `dart run benchmark/engine_benchmark.dart --check` | budgets met. Metro ×20 (59,160 trips): `activeVehicles` p95 0.99 ms (budget 6), `departures` p95 1.67 ms (budget 2). Index build 1,156 ms for metro ×20 and 263 ms for the whole synthetic network on this desktop (no budget, see L3) |
+| `npm test` | 45 / 45 pass |
+| `python -m unittest discover -s tests/python` | 48 run, OK, 1 skipped (real feed) |
+| `flutter build web --release` (into a scratch folder) | builds, 43 MB |
+| CI | *Flutter app* green on `a423c93` (last app change); *Dart core* green on `cb8325b`, which contains `6a31c0d` (last core change); *CI* green on the docs-only head `f5cc496` |
+
+## 2. Against the roadmap
+
+F4 asks for map layers, themes, IT/EN, bottom sheets, departure boards, vehicle tracking, time travel, search, settings and accessibility, with unit, widget and golden tests. All of these are in the app, behind clean seams: `transit_core` computes, the app shows (PRODUCT principle 3); the map sits behind `TransitMapController` with one adapter file importing `maplibre_gl` (ADR 0005); ADR 0005's culling, 500-point cap, one update in flight and adaptive cadence are in `VehicleFeed`, unit-tested. The F3 carry-overs: L4 is done (the core's format check is blocking and passes), L7 is done (time travel by date through `SimControlsNotifier` and `serviceDateProvider`), L3 is only partly done (L3 below).
+
+Parity with the Lite app was checked on its texts: each of the 105 messages of `js/i18n.js` has an ARB counterpart, and of the 44 ARB messages the app never uses, all belong to Lite features replaced by a recorded decision (two views, day type, tabs, Fiord, sounds) except one: the network statistics (L4).
+
+The phase is not verified where it matters most for the product: nothing has run on the OnePlus Nord 4, iOS has never compiled, and ADR 0001's web criterion has never been measured (§5).
+
+## 3. Findings
+
+Severity as in F0 and F3: **High** blocks the phase · **Medium** fix in the phase that touches the code · **Low** hygiene · *nit*. Every finding is **open**: this review fixes nothing.
+
+### M1 · On the web the saved theme and language clash with the Lite app's
+
+`SharedPreferencesStore` (`app/lib/src/data/preferences.dart:31-47`) saves `mts.theme` and `mts.lang`, the Lite app's own keys, and ARCHITECTURE §12 (line 273) says the choices are saved "under the Lite app's keys and values". On the web the keys match but the values do not. `shared_preferences_web` 2.4.3 (pinned in `pubspec.lock`) has no prefix for the async API but writes every value as JSON (`lib/shared_preferences_web.dart:204`, `localStorage.setItem(key, _encodeValue(value))`) and reads a value that is not JSON as missing (`_decodeValue`, line 269, returns null on `FormatException`). The Lite app writes and reads the raw strings (`js/themes.js:62-66, 81`, `js/i18n.js:262-266, 296`, the pre-paint script in `index.html:18-19`).
+
+Failure scenario, from F5 on, when Pages serves the Flutter app at `/` and the Lite app at `/lite/` from the same origin:
+- a Lite user who chose Noorda dark has `mts.theme = noorda-dark`; the Flutter app cannot decode it and opens in Automatic, with the device language instead of the saved one;
+- after a choice in the Flutter app, `mts.theme` holds `"noorda-dark"` with its quotes; the Lite app does not recognise it and falls back to Automatic, and `"it"` read as `"i` gives the browser's language. Each app resets the other's choice.
+
+`preferences_test.dart` uses the in-memory store, so no test can see this. Fix before F5: read and write these two keys as raw strings on the web (a small `package:web` store behind the existing `Preferences` interface), or give the Flutter app its own keys and drop the claim.
+
+### M2 · "Real time" switch right under "not live"
+
+The status panel shows "Simulated positions, not live" and, on the next line, a switch labelled "Real time", on by default (`app/lib/src/ui/status_panel.dart:171-187`; `app_en.arb:31, 502`; `app_it.arb:10, 116`: "Posizioni simulate, non in tempo reale", then "Tempo reale"). The switch means "the clock follows the current time", but next to the disclaimer it reads as "live: on", which is what PRODUCT principle 1 and the brand commitment rule out. The Lite app showed this switch only with `?simulation`; F4 made it always visible (author's decision), so every visitor now sees both lines together. The goldens show it (`test/goldens/line_light_it.png`). Neither the accessibility audit nor the Gemini review raised it. Decision for Matteo: a label that does not say "real time" or "live", for example "Current time" / "Ora attuale", or "Time travel" with the switch inverted.
+
+### L1 · A fresh dataset that cannot be used hides a good saved copy (Android, iOS)
+
+The Gemini #1 fix makes `buildServiceDay` fall back to estimated times when the GTFS files do not parse or compose (`app/lib/src/sim/service_day.dart:162-195`). On Android and iOS a good saved copy may exist, but `GtfsRepository.load()` returns only the fresh download when the published build differs (`app/lib/src/data/gtfs_repository.dart:81-96`), so the copy is never tried. Scenario: a broken build is published; every phone that downloads it shows estimated times for every line, on every start, for as long as that build stays published, while the previous good build sits in the cache. Fix: let `GtfsLoad` carry the saved copy too, and build the day from it when the fresh files give a `gtfsError`. Low because the Pages deploy is gated on the pipeline's tests.
+
+### L2 · The cache swap is not crash-safe
+
+`DirectoryGtfsCache.write` (`app/lib/src/data/gtfs_cache_io.dart:37-40`) renames `gtfs` to `gtfs.old`, then `gtfs.new` to `gtfs`. If the process dies between the two renames (the system kills the app in the background, the phone shuts down), `read()` (lines 19-25) finds no `gtfs` directory and reports no copy, although both `gtfs.old` and the complete `gtfs.new` are on disk; the next write deletes `gtfs.old`. An offline start in between gets estimated times. Gemini #2 was about two writes at once, which is fixed; this is a different window. Fix: in `read()`, fall back to `gtfs.new`, then `gtfs.old`, when `gtfs` is missing.
+
+### L3 · F3 review L3 only partly closed
+
+F3 asked for three things: the engine built off the UI thread, a measurement on the OnePlus Nord 4, and a budget for the index build in the benchmark. The first is done on Android and iOS (`compute`, tested in `service_day_test.dart:166`). There is no budget in `engine_benchmark.dart` (lines 22-24 hold only the query budgets), no phone measurement, and on the web the build runs on the main thread at start-up and at every date change. This desktop measured 263 ms for the whole synthetic network and 1,156 ms for metro ×20; F3 measured 116-156 ms for a real GTFS day. On a phone's browser that is likely a visible freeze each time a date is picked. ARCHITECTURE §12 (line 236) says the isolate "addresses F3 review L3": it should say "partly", and the budget should be added when the phone numbers exist.
+
+### L4 · The Lite app's network statistics are not ported, and no decision says so
+
+The Lite app's lines tab ends with "Network statistics": vehicles running, scheduled trips, stations or stops (`index.html:104-120`). The Flutter app has no counterpart (the figures appear only in the developer diagnostics, in English), and neither ROADMAP, ARCHITECTURE nor STATO records dropping it, unlike Fiord, the two views, the day type and the sounds. Decision for Matteo: port it (the lines page or the status panel; the engine already counts) or record that it is dropped.
+
+### L5 · Template icons and colours
+
+The web favicon, the PWA icons and the Android launcher icon are byte-identical to Flutter's template (the Flutter logo; compared with `packages/flutter_tools/templates`), and `app/web/manifest.json:6-7` keeps the template's `#0175C2` blue for the browser and splash colours. This belongs to F5, but the APK Matteo is about to install shows the Flutter logo on his home screen.
+
+### L6 · More third-party loads on the web than the open point lists
+
+The roadmap's open point covers maplibre-gl-js from unpkg without SRI. The release build also takes CanvasKit from `https://www.gstatic.com/flutter-canvaskit/` (the bootstrap uses the local copy only with `useLocalCanvasKit`) and any fallback fonts from `https://fonts.gstatic.com/s/` (`fontFallbackBaseUrl` not set), both Flutter defaults, checked in the built `flutter_bootstrap.js` and `main.dart.js`. Add them to the same open point: `flutter build web --no-web-resources-cdn` hosts CanvasKit with the site.
+
+### Nits
+
+- **N1 · "~" on official frequencies.** The frequency box reads "every ~5 min" for every line (`app_en.arb:333`, `app_it.arb:82`, used in `line_details.dart:128-134`), GTFS lines included, while ADR 0006 gives "~" the meaning "estimated time" on boards and vehicles. Screen readers already get "about every 5 min". Suggest "every 5 min" (it is an average), keeping "~" for estimated times only.
+- **N2 · An ellipsis can still appear.** Board destinations use `maxLines: 3, overflow: TextOverflow.ellipsis` (`app/lib/src/ui/departure_board.dart:88-89`): with large text a long destination ends in "…", against the no-ellipsis rule for the interface. `TextOverflow.fade`, or no line limit, avoids it.
+- **N3 · DEV_SETUP says CI builds iOS.** `docs/DEV_SETUP.md:99` ("CI builds the iOS app on a GitHub-hosted macOS runner") dates from F0; `app.yml` has no iOS job and iOS has never compiled.
+
+## 4. Checked and found sound
+
+Only what this review probed or traced end to end:
+- **Background build.** The isolate path is exercised by `service_day_test.dart:166` (same trips and vehicles as the synchronous build), so the result of `buildServiceDay` is sendable.
+- **One build per date.** A temporary widget test counted builder calls: one per date at start-up, at the 03:00 rollover and after a time-travel date change. The frame loop reading the new date before the status panel subscribes does not cause a second build.
+- **`LineRoutes` cost.** 0.9-7.8 ms per line (M1 the dearest) on a synthetic weekday of 25,657 trips, cached per day: fine on the UI thread.
+- **Taps and padding on Android.** In `maplibre_gl` 0.27.1, `onMapClick` reports `toScreenLocation` pixels (physical) and `queryRenderedFeatures` takes the rectangle as is, so the app's 48 dp × device pixel ratio is right; camera padding is converted with `Convert.toPixels(density)`. No app layer is interactive, so the plugin always sends `map#onMapClick`.
+- **ADR 0006 in the core and the builder.** `isValidOn`, `covers` (feed-wide start, per-route end), the hide rule for lines missing from a feed that lists all routes, and `all_routes` in `build_gtfs.py` (with its Python test) implement points 1-4. In the app the notices appear in the status panel (metro, shown line, close-up and tracked lines), station boards, vehicle and line details and the lines list.
+- **Gemini fixes re-read in the code:** #2 (one save per build, queued), #4 (headway inside the stretch of service), #5 (picker range), #8 (slider end at 02:59:30), #12 (query per request and per build), #13 (dark `onPrimary`), #14 (manual step capped at 1 s), #15 (picks by identity), #16 (keyed scroll views) are correct; #1 is correct but incomplete on mobile (L1).
+- **Interface copy.** No em or en dashes, middle dots or ellipses in the ARB files, the web files or the Dart string literals (N2 is a rendering overflow, not copy).
+- **Android release permissions.** `INTERNET` is in the main manifest, so the release APK can download the datasets and the tiles.
+
+## 5. Not verified
+
+- **Android on a device.** The APK is built by CI and has never run: map start-up under R8, taps on moving vehicles, the bottom sheet, the 20 km² close-up threshold, frame times and the diagnostics figures at a weekday peak (Gemini #9 is deferred to this measurement).
+- **iOS.** Never compiled (no CI job).
+- **ADR 0001's web criterion.** 300 vehicles with p95 frame time ≤ 16.7 ms in desktop Chrome has never been measured: F2 skipped the web, and F4's checks ran in headless Chrome with software rendering. Close up the app now pushes up to 500 points per frame on the web.
+- **Gemini #10** (stale results after a theme switch) has no automated test; it was checked by hand in Chrome by the implementing session.
+- **Tests were not mutation-checked** in this review.
+
+## 6. Verdict
+
+F4 delivers the roadmap's feature list with a clear structure and a thorough test suite, and every suite is green locally and in CI. No finding blocks the phase as code. It should not be called closed until the phone has run it, and these are decisions for Matteo:
+- **M2:** the wording of the "Real time" switch.
+- **L4:** port the network statistics or record that they are dropped.
+- **Open points dated "before F4 closes":** the interface sounds, and the offline start (Gemini #11).
+- **Already pending:** PRODUCT principle 5 on iOS, the fading of other vehicles when a line is shown, the dark switch thumb.
+
+M1 must be fixed before F5 puts both apps on one origin. L1, L2, L3 (docs and budget) and L5, L6 are small and can go with the next F4 commit or with F5.
