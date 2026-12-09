@@ -255,6 +255,30 @@ void main() {
       expect(scroll.padding!.resolve(TextDirection.ltr).bottom, greaterThanOrEqualTo(16 + 40));
     });
 
+    testWidgets('the network statistics fit at text ×2, and each figure reads with its label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpApp(tester, textScale: 2.0);
+      _container(tester).read(routerProvider).go(linesPath);
+      await _frames(tester);
+      // One line, so the statistics follow it (they count the whole network anyway).
+      await tester.enterText(find.byType(TextField), 'M1');
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text(en.statsStops.toUpperCase()),
+        100,
+        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull); // no overflow
+      for (final label in [en.statsRunning, en.statsTripsToday, en.statsStations, en.statsStops]) {
+        final box = find.ancestor(of: find.text(label.toUpperCase()), matching: find.byType(DataBox));
+        final value = tester.widget<DataBox>(box).value;
+        expect(tester.getSemantics(find.text(label.toUpperCase())).label, '${label.toUpperCase()}\n$value');
+      }
+      expect(tester.getSemantics(find.text(en.statsTitle.toUpperCase())).flagsCollection.isHeader, isTrue);
+      semantics.dispose();
+    });
+
     testWidgets('the lines list keeps its search and filters clear of a side cutout', (tester) async {
       tester.view.padding = const FakeViewPadding(left: 48);
       await _pumpApp(tester, size: const Size(892, 412));

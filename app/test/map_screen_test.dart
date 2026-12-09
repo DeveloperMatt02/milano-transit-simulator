@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:milano_transit/l10n/app_localizations.dart';
 import 'package:milano_transit/src/app.dart';
 import 'package:milano_transit/src/data/gtfs_repository.dart';
@@ -480,6 +481,37 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pump();
       expect(find.text(en.linesNone), findsOneWidget);
+    });
+
+    testWidgets('the list ends with the network statistics, whatever the filters (F4 review L4)', (tester) async {
+      await phone(tester);
+      await tester.tap(find.byTooltip(en.linesOpen));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, en.filterTram)); // the figures stay the network's
+      await tester.pump();
+      final title = find.text(en.statsTitle.toUpperCase());
+      await tester.scrollUntilVisible(
+        title,
+        400,
+        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)),
+      );
+      expect(title, findsOneWidget);
+
+      final c = container(tester);
+      final day = c.read(serviceDayProvider(c.read(serviceDateProvider))).requireValue;
+      String figure(String label) => tester
+          .widget<DataBox>(find.ancestor(of: find.text(label.toUpperCase()), matching: find.byType(DataBox)))
+          .value;
+      final running = day.engine.activeCountsByLine(c.read(simTimeProvider)).values.fold(0, (sum, n) => sum + n);
+      expect(running, greaterThan(0)); // 08:00 on a weekday
+      expect(figure(en.statsRunning), NumberFormat.decimalPattern('en').format(running));
+      // Thousands grouped for the language, as the Lite app's toLocaleString().
+      expect(figure(en.statsTripsToday), matches(RegExp(r'^\d{1,3}(,\d{3})+$')));
+      expect(figure(en.statsTripsToday), NumberFormat.decimalPattern('en').format(day.schedule.trips.length));
+      expect(figure(en.statsStations), '${day.metroStations.length}');
+      final stops = day.placeLines.values.where((lines) => lines.any((l) => day.lineModes[l] != TransitMode.metro));
+      expect(stops, isNotEmpty);
+      expect(figure(en.statsStops), NumberFormat.decimalPattern('en').format(stops.length));
     });
 
     testWidgets('a line: drawn with its stops, camera on it, details; a stop opens its board, the line stays', (

@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:transit_core/transit_core.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'detail_sheet.dart' show DataBox;
 import 'line_badge.dart';
 import 'line_details.dart';
 
 /// Every line of the service day, as the Lite app's lines tab (one list here, metro first):
 /// filters by kind, a search on the line number, the vehicles running at the time shown on the
 /// map, and whether the times are estimated (ADR 0006). Choosing a line draws it on the map and
-/// opens its details.
+/// opens its details. The list ends with the Lite app's network statistics (F4 review L4).
 class LinesScreen extends ConsumerStatefulWidget {
   const LinesScreen({super.key});
 
@@ -104,24 +106,84 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
                       child: Text(l.linesNone, style: TextStyle(color: p.fg2)),
                     )
                   : ListView.separated(
-                      itemCount: lines.length,
+                      itemCount: lines.length + 1,
                       separatorBuilder: (_, _) => Divider(height: 1, color: p.hair),
-                      itemBuilder: (context, i) => _LineRow(
-                        line: lines[i],
-                        running: counts[lines[i].id] ?? 0,
-                        // Per line only while the official timetable is valid: otherwise the
-                        // app-wide notice above covers every line (ADR 0006).
-                        estimated: day.schedule.feedCoversDate && lines[i].source == TimetableSource.synthetic,
-                        selected: lines[i].id == shown,
-                        onTap: () {
-                          ref.read(shownLineProvider.notifier).show(lines[i].id);
-                          context.go('/');
-                        },
-                      ),
+                      itemBuilder: (context, i) => i == lines.length
+                          ? _NetworkStats(day: day, running: counts.values.fold(0, (sum, n) => sum + n))
+                          : _LineRow(
+                              line: lines[i],
+                              running: counts[lines[i].id] ?? 0,
+                              // Per line only while the official timetable is valid: otherwise the
+                              // app-wide notice above covers every line (ADR 0006).
+                              estimated: day.schedule.feedCoversDate && lines[i].source == TimetableSource.synthetic,
+                              selected: lines[i].id == shown,
+                              onTap: () {
+                                ref.read(shownLineProvider.notifier).show(lines[i].id);
+                                context.go('/');
+                              },
+                            ),
                     ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The whole network on the service day, whatever the filters: vehicles running at the time the
+/// map shows, trips scheduled, metro stations and surface stops with a trip.
+class _NetworkStats extends StatelessWidget {
+  const _NetworkStats({required this.day, required this.running});
+
+  final ServiceDay day;
+  final int running;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
+    final number = NumberFormat.decimalPattern(l.localeName);
+    final stops = day.placeLines.values
+        .where((lines) => lines.any((id) => day.lineModes[id] != TransitMode.metro))
+        .length;
+    // Read as one: "Scheduled trips, 1,234".
+    Widget box(String title, int value) => Expanded(
+      child: MergeSemantics(
+        child: DataBox(title: title.toUpperCase(), value: number.format(value)),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              l.statsTitle.toUpperCase(),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: p.fg3),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              box(l.statsRunning, running),
+              const SizedBox(width: 8),
+              box(l.statsTripsToday, day.schedule.trips.length),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              box(l.statsStations, day.metroStations.length),
+              const SizedBox(width: 8),
+              box(l.statsStops, stops),
+            ],
+          ),
+        ],
       ),
     );
   }

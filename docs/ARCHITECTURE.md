@@ -278,7 +278,8 @@ graph LR
   - metro first, then the other lines with numbers by value (`2` before `15`) and the rest in natural order (`N3` before `N25`);
   - filters by kind (all, metro, tram, trolleybus, bus) and a search on the line number;
   - for each line its kind, the vehicles running at the time the map shows, and in service or not running;
-  - "estimated times" on a line past its coverage under a valid feed, and the app-wide notice when the feed is not valid (ADR 0006).
+  - "estimated times" on a line past its coverage under a valid feed, and the app-wide notice when the feed is not valid (ADR 0006);
+  - at the end, the Lite app's network statistics, for the whole network whatever the filters: vehicles running at the time the map shows, trips scheduled on the service date, metro stations, and surface stops with a trip that day (F4 review L4).
 
   `ServiceDay.lines` comes from the day's sources: lines missing from a valid feed are hidden, and a line the feed lists with no timetable on the date is listed as such. Choosing a line draws it on the map, fits the camera to it and opens its details:
   - vehicles running and current frequency, termini;
