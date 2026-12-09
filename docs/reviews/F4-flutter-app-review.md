@@ -113,7 +113,7 @@ M1 must be fixed before F5 puts both apps on one origin. L1, L2, L3 (docs and bu
 
 ## 7. Dispositions
 
-After reading the review, Matteo asked for M1 and the low findings to be fixed ("Sì, correggi", 2026-12-08). The session that wrote this review also wrote the fixes, so **nobody independent has reviewed them**. Sections 1 to 6 stay as they were written. All the fixes are in commit `e9388c9`. M2 and the nits were not part of that request. Matteo decided them afterwards (the last rows).
+After reading the review, Matteo asked for M1 and the low findings to be fixed ("Sì, correggi", 2026-12-08). The session that wrote this review also wrote the fixes, so **nobody independent had reviewed them** when this section was written; section 8 records the check made afterwards. Sections 1 to 6 stay as they were written. All the fixes are in commit `e9388c9`. M2 and the nits were not part of that request. Matteo decided them afterwards (the last rows).
 
 | Finding | Disposition | Test |
 | --- | --- | --- |
@@ -138,3 +138,38 @@ Checks after the fixes, run locally in `app/`:
 Not checked:
 - the APK, since the adaptive icon compiles only in CI;
 - any device.
+
+## 8. Independent check of the fixes and of the 2026-12-09 work
+
+Written on 2026-12-09 by the session that coordinates F4, after Matteo's "continua" and "La review, tu dopo". That session wrote none of the commits below, but it wrote earlier F4 code, the Gemini review fixes among it, in some of the same files (`gtfs_repository.dart`, `service_day.dart`, `map_screen.dart`). It checks two ranges:
+- `e9388c9..199cb8f`: the fixes in section 7;
+- `8dd9967..a7ccdf9`: the work on Matteo's decisions of 2026-12-09: the sounds left out, the network statistics (L4), the start from the saved GTFS copy, the plain base map and the retry on resume (Gemini review #7 and #11).
+
+The code of both ranges was read in full, and so were the tests of the first range; of the second, the tests named below. Tests and mutation checks ran on copies exported with `git archive`, outside the checkout the sessions share.
+
+**No defects found.** Two points, not fixed, for Matteo:
+- **Low: the plain style is passed as a JSON string.** maplibre_gl 0.27.1 documents that this works on every platform, and adds "Not recommended for production. Use a file." (its styles page). If the phone test in airplane mode shows a blank map, writing the style to a file in the support directory is the documented alternative.
+- **Nit: the browser test does not use `main.dart`'s choice of store.** `preferences_web_test.dart` repeats the conditional import instead, so if `main.dart` went back to `shared_preferences` on the web the test would still pass. One library holding the conditional export, imported by both, would close it.
+
+| Item | Checked how |
+| --- | --- |
+| L1 | Read with the providers, and with the status panel and settings, which take the release from the day. With the old save condition (`day.gtfsLoaded`), "the saved copy is not overwritten by the build that could not be used" fails. |
+| L2 | `write()` traced at each point where it can be cut: while `gtfs.new` fills, after `gtfs.old` is deleted, between the two renames, after the second. Only the cut between the renames leaves `gtfs` missing, and the recovery handles it. Without the recovery in `read()`, "a write cut between its renames keeps the previous copy" fails. |
+| M1 | The Lite app's `fiord` theme is read as Automatic and never written back, so the Lite app keeps it. Not mutation-checked here (the row above reports one). |
+| L5 | At xxxhdpi the Android foreground mark reaches 89 px from the centre, inside the 132 px safe radius of the adaptive icon. The 15 iOS icons have no alpha channel. |
+| M2, N1 | Compared with `06d3539`, the eight goldens that show the switch differ in an 80 × 10 px area at the label (`fec0887`), and the two line goldens also in a 58 × 13 px area at the frequency (`199cb8f`), as the rows above say. |
+| N2, L4 | Tests read; not mutation-checked here. No golden shows the statistics box. |
+| Start from the saved copy | With `loads()` waiting for the download, four tests fail, among them "the day comes from the saved copy without waiting for the download". "A newer build: the day is built again from it, and it is saved" passes only if a provider watching `gtfsLoadProvider.future` is rebuilt when the stream emits again, as Riverpod 3 documents. Every screen reads the day with `.value`, which keeps the previous day while the next one is built, so no screen falls back to a loading state; "a newer dataset replaces the day of the same date" checks the end state only. |
+| Plain base map | Without `_failed = null` on a new style, "a style that failed is tried again after a theme change and back" fails; without the timer cancelled on load, "a style that loads stays" fails. |
+| Retry on resume | Without the retry, "a failed download is tried again at each resume, until one brings a newer build" and "resumes during a download add no attempts; the build in use ends the retries" fail. With `onResume` not wired, "offline at start without a saved copy: the official timetable once the app is back" fails; that test sends the resume through the `flutter/lifecycle` channel, as the engine does. |
+
+Runs on the exported copies:
+- `199cb8f`: `flutter analyze` finds no issues, 163 tests pass, the browser test passes;
+- `b833b8e`: formatting and analysis clean, 179 tests, the browser test;
+- `a7ccdf9`: formatting and analysis clean, 183 tests, the browser test.
+
+CI is green on all three, APK included.
+
+Not verified here: any device, so neither the two airplane-mode starts nor a resume after a failed download; the plain map in a browser with WebGL; iOS.
+
+F4 still needs the phone test with the ROADMAP checklist, Matteo's remaining decisions (the final icon mark, PRODUCT principle 5 before iOS is built, the fading of other vehicles when a line is shown, the 113 dp lines list at text ×2) and his approval.
