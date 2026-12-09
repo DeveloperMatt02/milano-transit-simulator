@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show StringCodec;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -55,9 +56,10 @@ Future<FakeMap> _pumpApp(
       overrides: [
         clockProvider.overrideWithValue(SimulationClock(now: clock ?? () => now, monotonicMs: monotonicMs ?? () => 0)),
         syntheticFilesProvider.overrideWithValue(AsyncData(syntheticFiles())),
+        // With a repository alone, the real loads from it, retried at the app's resumes.
         if (gtfsLoads != null)
           gtfsLoadProvider.overrideWith((ref) => gtfsLoads)
-        else
+        else if (repository == null)
           gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
         if (repository != null) gtfsRepositoryProvider.overrideWithValue(repository),
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
@@ -476,6 +478,39 @@ void main() {
     expect(map.networks.length, greaterThan(networks)); // the network pushed again
     expect(container.read(shownLineProvider), 'M1');
     expect(cache.written, ['newer']);
+  });
+
+  testWidgets('offline at start without a saved copy: the official timetable once the app is back', (tester) async {
+    // F4 Gemini review #11: a failed download is tried again at the next resume (author's decision).
+    GtfsFiles? published;
+    final cache = _WrittenCache();
+    await _pumpApp(
+      tester,
+      now: DateTime.utc(2026, 10, 6, 6), // 08:00 on a day of the fixture
+      repository: GtfsRepository(
+        fetch: (name, {build}) async => (published ?? (throw Exception('offline')))[name],
+        cache: cache,
+      ),
+    );
+    final notice = find.textContaining('every line shows estimated times');
+    expect(notice, findsOneWidget);
+
+    published = fixtureGtfs();
+    await tester.pump(const Duration(seconds: 5));
+    expect(notice, findsOneWidget); // no new attempt by itself
+
+    Future<void> lifecycle(AppLifecycleState state) => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'flutter/lifecycle',
+      const StringCodec().encodeMessage(state.toString()),
+      (_) {},
+    );
+    await lifecycle(AppLifecycleState.inactive);
+    await lifecycle(AppLifecycleState.resumed);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(notice, findsNothing);
+    expect(cache.written, ['fixture']);
   });
 
   group('lines', () {

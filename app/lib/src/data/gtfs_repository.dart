@@ -80,19 +80,39 @@ class GtfsRepository {
   final GtfsCache? cache;
   final Duration timeout;
 
-  /// The datasets of this run, as they become available. With a saved copy: that copy at once,
-  /// then the newer build if one is published, downloaded meanwhile; a download that fails or
-  /// finds the same build adds nothing (F4 Gemini review #11). Without a saved copy: the
-  /// download, waited for, since the only other timetable is the estimated one. Never fails.
-  Stream<GtfsLoad> loads() async* {
+  /// The datasets of this run, as they become available (F4 Gemini review #11). With a saved
+  /// copy: that copy at once, then the newer build if one is published, downloaded meanwhile.
+  /// Without a saved copy: the download, waited for, since the only other timetable is the
+  /// estimated one. A download that fails is tried again at the next event of [retries] (a
+  /// broadcast stream: the app back in the foreground), until one brings a newer build or finds
+  /// the one in use; events during a download are dropped. Never fails.
+  Stream<GtfsLoad> loads({Stream<void> retries = const Stream.empty()}) async* {
     final saved = await _readSaved();
     if (saved == null) {
-      yield await _newest(null);
-      return;
+      final first = await _newest(null);
+      yield first;
+      if (first.error == null || !await _next(retries)) return;
+    } else {
+      yield GtfsLoad(saved, GtfsOrigin.cache);
     }
-    yield GtfsLoad(saved, GtfsOrigin.cache);
-    final newer = await _newest(saved);
-    if (newer.origin == GtfsOrigin.network) yield newer;
+    while (true) {
+      final attempt = await _newest(saved);
+      if (attempt.origin == GtfsOrigin.network) {
+        yield attempt;
+        return;
+      }
+      if (attempt.error == null || !await _next(retries)) return; // the build in use, or no more retries
+    }
+  }
+
+  /// Waits for the next event of [retries]; false when it has ended.
+  static Future<bool> _next(Stream<void> retries) async {
+    try {
+      await retries.first;
+      return true;
+    } on StateError {
+      return false;
+    }
   }
 
   /// The newest dataset available, waiting for the download: downloaded when the published one

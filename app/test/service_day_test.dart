@@ -253,6 +253,8 @@ void main() {
                 cache: cache,
               ),
             ),
+            // No widgets binding in these tests: the app's resumes are tested in map_screen_test.
+            appResumesProvider.overrideWithValue(const Stream.empty()),
           ],
         );
 

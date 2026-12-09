@@ -145,6 +145,94 @@ void main() {
       }
     });
 
+    /// [repository]'s loads, listened to, and the number of downloads it has started.
+    ({List<GtfsLoad> loads, Future<void> done}) listen(GtfsRepository repository, Stream<void> resumes) {
+      final loads = <GtfsLoad>[];
+      final done = Completer<void>();
+      repository.loads(retries: resumes).listen(loads.add, onDone: done.complete);
+      return (loads: loads, done: done.future);
+    }
+
+    Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 10));
+
+    test('a failed download is tried again at each resume, until one brings a newer build', () async {
+      final site = _Site(null);
+      final resumes = StreamController<void>.broadcast();
+      addTearDown(resumes.close);
+      final (:loads, :done) = listen(
+        GtfsRepository(fetch: site.fetch, cache: _MemoryCache(_files('b1'))),
+        resumes.stream,
+      );
+      int downloads() => site.requests.where((name) => name == 'meta.json').length;
+      await settle();
+      expect(summary(loads), [('b1', GtfsOrigin.cache, null)]);
+      expect(downloads(), 1);
+
+      resumes.add(null); // still offline
+      await settle();
+      expect(summary(loads), [('b1', GtfsOrigin.cache, null)]);
+      expect(downloads(), 2);
+
+      site.published = _files('b2');
+      resumes.add(null);
+      await done;
+      expect(summary(loads), [('b1', GtfsOrigin.cache, null), ('b2', GtfsOrigin.network, 'b1')]);
+      final after = site.requests.length;
+      resumes.add(null);
+      await settle();
+      expect(site.requests, hasLength(after)); // nothing more to do
+    });
+
+    test('without a saved copy: no dataset, then the download at a resume', () async {
+      final site = _Site(null);
+      final resumes = StreamController<void>.broadcast();
+      addTearDown(resumes.close);
+      final (:loads, :done) = listen(GtfsRepository(fetch: site.fetch, cache: _MemoryCache()), resumes.stream);
+      await settle();
+      expect(summary(loads), [(null, GtfsOrigin.none, null)]);
+      site.published = _files('b2');
+      resumes.add(null);
+      await done;
+      expect(summary(loads), [(null, GtfsOrigin.none, null), ('b2', GtfsOrigin.network, null)]);
+    });
+
+    test('resumes during a download add no attempts; the build in use ends the retries', () async {
+      var gate = Completer<void>()..complete(); // the first download answers at once
+      var attempts = 0;
+      var published = <GtfsFiles?>[null];
+      Future<String> fetch(String name, {String? build}) async {
+        if (name == 'meta.json' && build == null) attempts++;
+        await gate.future;
+        final files = published.last;
+        if (files == null) throw const SocketException('offline');
+        return files[name];
+      }
+
+      final resumes = StreamController<void>.broadcast();
+      addTearDown(resumes.close);
+      final (:loads, :done) = listen(GtfsRepository(fetch: fetch, cache: _MemoryCache(_files('b1'))), resumes.stream);
+      await settle();
+      expect(attempts, 1);
+
+      gate = Completer<void>(); // the next download waits
+      resumes.add(null);
+      await settle();
+      resumes
+        ..add(null)
+        ..add(null)
+        ..add(null); // while it waits
+      await settle();
+      gate.complete();
+      await settle();
+      expect(attempts, 2);
+
+      published = [_files('b1')]; // the build in use
+      resumes.add(null);
+      await done;
+      expect(summary(loads), [('b1', GtfsOrigin.cache, null)]);
+      expect(attempts, 3);
+    });
+
     test('without a saved copy, one load once the download is over', () async {
       final online = await GtfsRepository(fetch: _Site(_files('b2')).fetch, cache: _MemoryCache()).loads().toList();
       expect(summary(online), [('b2', GtfsOrigin.network, null)]);

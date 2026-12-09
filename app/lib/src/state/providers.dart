@@ -4,7 +4,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart' show Locale, ThemeMode;
+import 'package:flutter/material.dart' show AppLifecycleListener, Locale, ThemeMode;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,8 +32,23 @@ final gtfsRepositoryProvider = Provider<GtfsRepository>(
 
 /// The GTFS dataset of this run (never fails: without one the timetable is estimated). With a
 /// saved copy it comes at once, and again when a newer build has been downloaded: the service
-/// day is then built again from it, and saved ([serviceDayProvider]).
-final gtfsLoadProvider = StreamProvider<GtfsLoad>((ref) => ref.watch(gtfsRepositoryProvider).loads());
+/// day is then built again from it, and saved ([serviceDayProvider]). A failed download is tried
+/// again when the app comes back to the foreground.
+final gtfsLoadProvider = StreamProvider<GtfsLoad>(
+  (ref) => ref.watch(gtfsRepositoryProvider).loads(retries: ref.watch(appResumesProvider)),
+);
+
+/// The app back in the foreground (on the web, its window focused or its tab shown again): a
+/// failed GTFS download is tried again then (author's decision, F4 Gemini review #11).
+final appResumesProvider = Provider<Stream<void>>((ref) {
+  final resumes = StreamController<void>.broadcast();
+  final listener = AppLifecycleListener(onResume: () => resumes.add(null));
+  ref.onDispose(() {
+    listener.dispose();
+    unawaited(resumes.close());
+  });
+  return resumes.stream;
+});
 
 final clockProvider = Provider<SimulationClock>((ref) => SimulationClock());
 
