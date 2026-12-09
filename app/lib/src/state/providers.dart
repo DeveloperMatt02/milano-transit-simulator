@@ -30,8 +30,10 @@ final gtfsRepositoryProvider = Provider<GtfsRepository>(
   (ref) => GtfsRepository(fetch: httpFetcher(ref.watch(httpClientProvider)), cache: createGtfsCache()),
 );
 
-/// The GTFS dataset of this run (never fails: without one the timetable is estimated).
-final gtfsLoadProvider = FutureProvider<GtfsLoad>((ref) => ref.watch(gtfsRepositoryProvider).load());
+/// The GTFS dataset of this run (never fails: without one the timetable is estimated). With a
+/// saved copy it comes at once, and again when a newer build has been downloaded: the service
+/// day is then built again from it, and saved ([serviceDayProvider]).
+final gtfsLoadProvider = StreamProvider<GtfsLoad>((ref) => ref.watch(gtfsRepositoryProvider).loads());
 
 final clockProvider = Provider<SimulationClock>((ref) => SimulationClock());
 

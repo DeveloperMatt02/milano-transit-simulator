@@ -11,7 +11,7 @@ The multiplatform app (web, Android, iOS) of roadmap phase F4. All timetable and
 
 ## Data
 
-- **GTFS timetable:** downloaded at start-up from the datasets published with the site, `GTFS_BASE_URL`, which defaults to GitHub Pages. On Android and iOS the last dataset that loaded is kept and used without network.
+- **GTFS timetable:** downloaded at start-up from the datasets published with the site, `GTFS_BASE_URL`, which defaults to GitHub Pages. On Android and iOS the last dataset that loaded is kept: the app starts from it at once, and switches to a newer build if the download brings one.
 - **Synthetic timetable** (fallback, ADR 0006): `assets/data/*.json`, copied from the Lite app's `js/data/*.js` by `tool/sync_synthetic_data.dart`. Do not edit them by hand; CI fails when they are out of date.
 
 - **Fonts:** Archivo (variable) and IBM Plex Mono, from github.com/google/fonts under the SIL Open Font License (`assets/fonts/*-OFL.txt`, also listed in the app's licences).

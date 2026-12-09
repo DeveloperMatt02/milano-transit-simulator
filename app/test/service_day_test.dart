@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,10 +13,13 @@ import 'package:transit_core/transit_core.dart';
 import 'support/files.dart';
 
 class _RecordingCache implements GtfsCache {
+  _RecordingCache([this.saved]);
+
+  final GtfsFiles? saved;
   final written = <String>[];
 
   @override
-  Future<GtfsFiles?> read() async => null;
+  Future<GtfsFiles?> read() async => saved;
 
   @override
   Future<void> write(GtfsFiles files) async => written.add(files.builtAt);
@@ -176,15 +181,17 @@ void main() {
     });
   });
 
+  /// The fixture under another `built_at`; with [timetable], a build that cannot be used.
+  GtfsFiles rebuilt(String builtAt, {String? timetable}) => GtfsFiles(
+    meta: jsonEncode((jsonDecode(gtfs.meta) as Map<String, dynamic>)..['built_at'] = builtAt),
+    network: gtfs.network,
+    timetable: timetable ?? gtfs.timetable,
+    shapes: gtfs.shapes,
+  );
+  final broken = rebuilt('broken', timetable: '{"version": 1}');
+  final newer = rebuilt('newer');
+
   group('a downloaded dataset that cannot be used, with a saved copy (F4 review L1)', () {
-    GtfsFiles rebuilt(String builtAt, {String? timetable}) => GtfsFiles(
-      meta: jsonEncode((jsonDecode(gtfs.meta) as Map<String, dynamic>)..['built_at'] = builtAt),
-      network: gtfs.network,
-      timetable: timetable ?? gtfs.timetable,
-      shapes: gtfs.shapes,
-    );
-    final broken = rebuilt('broken', timetable: '{"version": 1}');
-    final newer = rebuilt('newer');
     final date = CivilDate(2026, 10, 6);
 
     test('the day comes from the saved copy, with the error of the new one', () {
@@ -224,6 +231,72 @@ void main() {
       expect(alone.gtfsLoaded, isFalse);
       expect(aloneWritten, isEmpty);
     });
+  });
+
+  group('a saved copy at start, then the download (F4 Gemini review #11)', () {
+    final date = CivilDate(2026, 10, 6);
+
+    /// The real providers, the fixture saved, and a site that answers once [gate] completes:
+    /// with [published], or offline when it is null.
+    ProviderContainer containerWith(_RecordingCache cache, Future<void> gate, GtfsFiles? published) =>
+        ProviderContainer.test(
+          overrides: [
+            syntheticFilesProvider.overrideWithValue(AsyncData(synthetic)),
+            dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
+            gtfsRepositoryProvider.overrideWithValue(
+              GtfsRepository(
+                fetch: (name, {build}) async {
+                  await gate;
+                  if (published == null) throw const SocketException('offline');
+                  return published[name];
+                },
+                cache: cache,
+              ),
+            ),
+          ],
+        );
+
+    test('the day comes from the saved copy without waiting for the download', () async {
+      final container = containerWith(_RecordingCache(gtfs), Completer<void>().future, newer);
+      final day = await container
+          .listen(serviceDayProvider(date).future, (_, _) {})
+          .read()
+          .timeout(const Duration(seconds: 2));
+      expect((day.gtfsBuiltAt, day.feedVersion), ('fixture', '999'));
+    });
+
+    for (final (what, published, builtAt, written) in [
+      ('a newer build: the day is built again from it, and it is saved', newer, 'newer', ['newer']),
+      ('a newer build that cannot be used: the day stays on the saved copy, kept', broken, 'fixture', <String>[]),
+      ('no network: the day stays as it was', null, 'fixture', <String>[]),
+    ]) {
+      test(what, () async {
+        final gate = Completer<void>();
+        final cache = _RecordingCache(gtfs);
+        final container = containerWith(cache, gate.future, published);
+        final states = <AsyncValue<ServiceDay>>[];
+        container.listen(serviceDayProvider(date), (_, next) => states.add(next), fireImmediately: true);
+        final first = await container.read(serviceDayProvider(date).future);
+        expect(first.gtfsBuiltAt, 'fixture');
+
+        gate.complete();
+        final rebuilds = published != null;
+        for (var i = 0; i < 200; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          final now = container.read(serviceDayProvider(date)).value;
+          if (rebuilds ? !identical(now, first) && now != null : i >= 20) break;
+        }
+        final day = container.read(serviceDayProvider(date)).requireValue;
+        expect(identical(day, first), !rebuilds);
+        expect(day.gtfsBuiltAt, builtAt);
+        if (published == broken) expect(day.gtfsError, isNotNull); // in the diagnostics
+        await Future<void>.delayed(Duration.zero); // the save is not awaited
+        expect(cache.written, written);
+        // The map keeps the day it has while the next one is built.
+        final afterFirst = states.skipWhile((state) => !state.hasValue);
+        expect(afterFirst.every((state) => state.hasValue && !state.hasError), isTrue, reason: '$states');
+      });
+    }
   });
 
   test('in the background (an isolate on the VM) the result is the same', () async {

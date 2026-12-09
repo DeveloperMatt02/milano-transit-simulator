@@ -1,6 +1,6 @@
 /// Download and cache of the GTFS datasets published with the site (ADR 0004: rebuilt by CI
-/// twice a week). Decided with the author for Android and iOS: download at start-up, keep a
-/// copy, and use it (or the estimated timetable) without network.
+/// twice a week). Decided with the author for Android and iOS: keep a copy and start from it,
+/// look for a newer build at start-up, and without either use the estimated timetable.
 library;
 
 import 'dart:async';
@@ -80,15 +80,34 @@ class GtfsRepository {
   final GtfsCache? cache;
   final Duration timeout;
 
-  /// The newest dataset available: downloaded when the published one differs from the saved
-  /// copy, otherwise the saved copy; nothing when both fail.
-  Future<GtfsLoad> load() async {
-    GtfsFiles? saved;
-    try {
-      saved = await cache?.read();
-    } on Object {
-      saved = null; // an unreadable copy counts as no copy
+  /// The datasets of this run, as they become available. With a saved copy: that copy at once,
+  /// then the newer build if one is published, downloaded meanwhile; a download that fails or
+  /// finds the same build adds nothing (F4 Gemini review #11). Without a saved copy: the
+  /// download, waited for, since the only other timetable is the estimated one. Never fails.
+  Stream<GtfsLoad> loads() async* {
+    final saved = await _readSaved();
+    if (saved == null) {
+      yield await _newest(null);
+      return;
     }
+    yield GtfsLoad(saved, GtfsOrigin.cache);
+    final newer = await _newest(saved);
+    if (newer.origin == GtfsOrigin.network) yield newer;
+  }
+
+  /// The newest dataset available, waiting for the download: downloaded when the published one
+  /// differs from the saved copy, otherwise the saved copy; nothing when both fail.
+  Future<GtfsLoad> load() async => _newest(await _readSaved());
+
+  Future<GtfsFiles?> _readSaved() async {
+    try {
+      return await cache?.read();
+    } on Object {
+      return null; // an unreadable copy counts as no copy
+    }
+  }
+
+  Future<GtfsLoad> _newest(GtfsFiles? saved) async {
     try {
       final fresh = await _download(skipIfBuiltAt: saved?.builtAt).timeout(timeout);
       return fresh == null ? GtfsLoad(saved, GtfsOrigin.cache) : GtfsLoad(fresh, GtfsOrigin.network, saved: saved);

@@ -120,6 +120,40 @@ void main() {
     expect(load.origin, GtfsOrigin.none);
   });
 
+  group('loads(): the saved copy at once, a newer build after it (F4 Gemini review #11)', () {
+    List<(String?, GtfsOrigin, String?)> summary(List<GtfsLoad> loads) => [
+      for (final load in loads) (load.files?.builtAt, load.origin, load.saved?.builtAt),
+    ];
+
+    test('the saved copy comes before the download answers', () async {
+      final never = Completer<String>();
+      final repository = GtfsRepository(fetch: (name, {build}) => never.future, cache: _MemoryCache(_files('b1')));
+      final first = await repository.loads().first.timeout(const Duration(seconds: 1));
+      expect((first.files?.builtAt, first.origin), ('b1', GtfsOrigin.cache));
+    });
+
+    test('then the newer build, with the saved copy at hand', () async {
+      final site = _Site(_files('b2'));
+      final loads = await GtfsRepository(fetch: site.fetch, cache: _MemoryCache(_files('b1'))).loads().toList();
+      expect(summary(loads), [('b1', GtfsOrigin.cache, null), ('b2', GtfsOrigin.network, 'b1')]);
+    });
+
+    test('nothing more when the published build is the saved one, or the network fails', () async {
+      for (final published in [_files('b1'), null]) {
+        final repository = GtfsRepository(fetch: _Site(published).fetch, cache: _MemoryCache(_files('b1')));
+        expect(summary(await repository.loads().toList()), [('b1', GtfsOrigin.cache, null)]);
+      }
+    });
+
+    test('without a saved copy, one load once the download is over', () async {
+      final online = await GtfsRepository(fetch: _Site(_files('b2')).fetch, cache: _MemoryCache()).loads().toList();
+      expect(summary(online), [('b2', GtfsOrigin.network, null)]);
+      final offline = await GtfsRepository(fetch: _Site(null).fetch, cache: _MemoryCache()).loads().toList();
+      expect(summary(offline), [(null, GtfsOrigin.none, null)]);
+      expect(offline.single.error, isA<SocketException>());
+    });
+  });
+
   test('a deploy during the download is retried, so the files are of one build', () async {
     final site = _Site(_files('b1'))
       ..next = _files('b2')

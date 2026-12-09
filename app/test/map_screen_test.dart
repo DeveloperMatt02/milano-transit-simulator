@@ -1,9 +1,13 @@
+import 'dart:convert';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:milano_transit/l10n/app_localizations.dart';
 import 'package:milano_transit/src/app.dart';
+import 'package:milano_transit/src/data/files.dart';
 import 'package:milano_transit/src/data/gtfs_repository.dart';
 import 'package:milano_transit/src/data/preferences.dart';
 import 'package:milano_transit/src/map/geojson.dart';
@@ -36,6 +40,8 @@ Future<FakeMap> _pumpApp(
   WidgetTester tester, {
   required DateTime now,
   GtfsLoad? gtfs,
+  Stream<GtfsLoad>? gtfsLoads,
+  GtfsRepository? repository,
   DateTime Function()? clock,
   double Function()? monotonicMs,
   Preferences? preferences,
@@ -49,7 +55,11 @@ Future<FakeMap> _pumpApp(
       overrides: [
         clockProvider.overrideWithValue(SimulationClock(now: clock ?? () => now, monotonicMs: monotonicMs ?? () => 0)),
         syntheticFilesProvider.overrideWithValue(AsyncData(syntheticFiles())),
-        gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
+        if (gtfsLoads != null)
+          gtfsLoadProvider.overrideWith((ref) => gtfsLoads)
+        else
+          gtfsLoadProvider.overrideWithValue(AsyncData(gtfs ?? const GtfsLoad(null, GtfsOrigin.none))),
+        if (repository != null) gtfsRepositoryProvider.overrideWithValue(repository),
         dayBuilderProvider.overrideWithValue((request) async => buildServiceDay(request)),
         transitMapBuilderProvider.overrideWithValue(map.builder),
         if (preferences != null) preferencesProvider.overrideWithValue(preferences),
@@ -62,6 +72,16 @@ Future<FakeMap> _pumpApp(
     await tester.pump(const Duration(milliseconds: 300));
   }
   return map;
+}
+
+class _WrittenCache implements GtfsCache {
+  final written = <String>[];
+
+  @override
+  Future<GtfsFiles?> read() async => null;
+
+  @override
+  Future<void> write(GtfsFiles files) async => written.add(files.builtAt);
 }
 
 void main() {
@@ -420,6 +440,42 @@ void main() {
     expect(find.byType(Slider), findsNothing);
     expectDateLine('Wed 9 Dec 2026', 'WEEKDAY');
     expect(find.text('08:00:00'), findsOneWidget);
+  });
+
+  testWidgets('a newer dataset replaces the day of the same date: drawn again, the line stays shown', (tester) async {
+    // F4 Gemini review #11: the saved copy first, then the build downloaded meanwhile.
+    final saved = fixtureGtfs();
+    final newer = GtfsFiles(
+      meta: jsonEncode((jsonDecode(saved.meta) as Map<String, dynamic>)..['built_at'] = 'newer'),
+      network: saved.network,
+      timetable: saved.timetable,
+      shapes: saved.shapes,
+    );
+    final loads = StreamController<GtfsLoad>()..add(GtfsLoad(saved, GtfsOrigin.cache));
+    addTearDown(loads.close);
+    final cache = _WrittenCache();
+    final map = await _pumpApp(
+      tester,
+      now: DateTime.utc(2026, 10, 6, 6), // 08:00 on a day of the fixture
+      gtfsLoads: loads.stream,
+      repository: GtfsRepository(fetch: (name, {build}) => throw UnimplementedError(), cache: cache),
+    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+    ServiceDay? day() => container.read(serviceDayProvider(container.read(serviceDateProvider))).value;
+    final first = day()!;
+    expect(first.gtfsBuiltAt, 'fixture');
+    container.read(shownLineProvider.notifier).show('M1');
+    await tester.pump(const Duration(milliseconds: 300));
+    final networks = map.networks.length;
+
+    loads.add(GtfsLoad(newer, GtfsOrigin.network, saved: saved));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(day()!.gtfsBuiltAt, 'newer');
+    expect(map.networks.length, greaterThan(networks)); // the network pushed again
+    expect(container.read(shownLineProvider), 'M1');
+    expect(cache.written, ['newer']);
   });
 
   group('lines', () {
