@@ -82,5 +82,17 @@ void main() {
       await tester.pumpWidget(host('light')); // back to the light theme: OpenFreeMap again
       expect(styles.last, 'light');
     });
+
+    testWidgets('a style that failed is tried again after a theme change and back', (tester) async {
+      await tester.pumpWidget(host('light'));
+      created();
+      await tester.pump(const Duration(seconds: 10));
+      expect(styles.last, 'plain light');
+      await tester.pumpWidget(host('dark'));
+      created();
+      loaded();
+      await tester.pumpWidget(host('light'));
+      expect(styles.last, 'light');
+    });
   });
 }

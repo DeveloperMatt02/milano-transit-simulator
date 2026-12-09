@@ -79,6 +79,7 @@ class _MapStyleFallbackState extends State<MapStyleFallback> {
     if (oldWidget.remote != widget.remote) {
       _timer?.cancel();
       _timer = _waitingFor = null; // the new map starts its own wait when created
+      _failed = null; // and a style that failed before is tried again
     }
   }
 
