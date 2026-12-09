@@ -4,7 +4,7 @@ Run on 2026-12-08 at `1346b73`: Gemini 4 Neon (High) through the Antigravity CLI
 
 ## Dispositions
 
-Every finding was read against the code at `1346b73` before any change. Each fix came with a test that failed first, except #10 (checked by hand in Chrome) and three parts of #19 (the stops heading, the loading spinner, the WebGL probe). Of the 20 findings, 18 are fixed, 2 are deferred with reasons, and 3 claims inside them turned out false. Both "unverified items" were checked and are false.
+Every finding was read against the code at `1346b73` before any change. Each fix came with a test that failed first, except #10 (checked by hand in Chrome) and three parts of #19 (the stops heading, the loading spinner, the WebGL probe). Of the 20 findings, 18 are fixed, 2 are deferred with reasons, and 3 claims inside them turned out false. On 2026-12-09, after Matteo's decision, #11 was fixed except the retry, and #7's style fallback was added (rows 7 and 11). Both "unverified items" were checked and are false.
 
 | # | Finding | Checked | Disposition |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Every finding was read against the code at `1346b73` before any change. Each fix
 | 4 | Headway across long service gaps, none at the first pass | Confirmed | Fixed in `6a31c0d` (core): only the stretch of service around the time counts. |
 | 5 | Date picker asserts on a date past its range | Confirmed | Fixed in `a423c93`: the range widens to the date shown. |
 | 6 | Side details over the time travel bar from 840 dp | Confirmed (32 dp at 1280×800, most of the bar at 892×412) | Fixed in `0833aac`: with the side panel open the panels keep to its left and stack when held sideways. Checked in Chrome at 1280×800. |
-| 7 | Without a map the frame loop skipped closing ended trips and hiding dropped lines | Confirmed | Fixed in `2408c40`. Deferred: a fallback when the map style cannot load offline, with #11. |
+| 7 | Without a map the frame loop skipped closing ended trips and hiding dropped lines | Confirmed | Fixed in `2408c40`. Deferred: a fallback when the map style cannot load offline, with #11. Then, by Matteo's decision (2026-12-09), **fixed** in the commit that changes this row: when OpenFreeMap's style has not loaded 10 s after the map was created, the map uses a plain style built from the palette (`map_style.dart`, tested in `map_style_test.dart` with a stand-in map). Not yet seen on a device, nor in a browser. |
 | 8 | Slider's right end wraps to 03:00 | Confirmed | Fixed in `a423c93`: the last step is 02:59:30. |
 | 9 | Whole-network `activeVehicles` every frame | Confirmed in substance | Deferred: already an open item in `STATO_transit.md`. The diagnostics line shows the time it takes; measure on the OnePlus Nord 4 before filtering in the core. |
 | 10 | Stale async results after a theme switch or close | Confirmed | Fixed in `0833aac`: style loads, area reports and taps drop results of a replaced map or a closed screen; a failed area report is no longer unhandled. No widget test (needs the platform map); checked in Chrome with five theme switches 200 ms apart. |

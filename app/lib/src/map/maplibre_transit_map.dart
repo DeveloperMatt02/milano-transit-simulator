@@ -8,13 +8,15 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../theme/noorda.dart';
 import 'camera_math.dart';
 import 'geojson.dart';
+import 'map_style.dart';
 import 'transit_map.dart';
 import 'vehicle_feed.dart';
 
 const _empty = {'type': 'FeatureCollection', 'features': <Object>[]};
 
 /// [TransitMapController] on maplibre_gl 0.27 (ADR 0005). The base map style and the paint
-/// colours follow the theme: a theme change recreates the map where the camera was.
+/// colours follow the theme: a theme change recreates the map where the camera was, and so does
+/// the switch to a plain style when OpenFreeMap's does not load ([MapStyleFallback]).
 class MapLibreTransitMap extends StatefulWidget {
   const MapLibreTransitMap({super.key, required this.onReady, required this.onBounds, required this.onTap});
 
@@ -40,23 +42,33 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
   @override
   Widget build(BuildContext context) {
     _palette = Theme.of(context).extension<TransitPalette>() ?? noordaLight;
-    return MapLibreMap(
-      key: ValueKey(_palette.mapStyle),
-      styleString: _palette.mapStyle,
-      initialCameraPosition: _camera,
-      minMaxZoomPreference: const MinMaxZoomPreference(9, 18),
-      compassEnabled: false,
-      rotateGesturesEnabled: false,
-      tiltGesturesEnabled: false,
-      trackCameraPosition: true,
-      onMapCreated: (controller) {
-        _map = controller;
-        _layersAdded = false;
-      },
-      onStyleLoadedCallback: _onStyleLoaded,
-      onCameraMove: _onCameraMove,
-      onCameraIdle: _onCameraIdle,
-      onMapClick: _onMapClick,
+    // OpenFreeMap's style, or a plain one when it does not load (offline): the map is created
+    // again, where the camera was, and gets the app's layers as after a theme switch.
+    return MapStyleFallback(
+      remote: _palette.mapStyle,
+      plain: plainMapStyle(_palette),
+      builder: (context, style, created, loaded) => MapLibreMap(
+        key: ValueKey(style),
+        styleString: style,
+        initialCameraPosition: _camera,
+        minMaxZoomPreference: const MinMaxZoomPreference(9, 18),
+        compassEnabled: false,
+        rotateGesturesEnabled: false,
+        tiltGesturesEnabled: false,
+        trackCameraPosition: true,
+        onMapCreated: (controller) {
+          _map = controller;
+          _layersAdded = false;
+          created();
+        },
+        onStyleLoadedCallback: () {
+          loaded();
+          unawaited(_onStyleLoaded());
+        },
+        onCameraMove: _onCameraMove,
+        onCameraIdle: _onCameraIdle,
+        onMapClick: _onMapClick,
+      ),
     );
   }
 

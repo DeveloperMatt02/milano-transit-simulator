@@ -75,7 +75,12 @@ class TransitPalette extends ThemeExtension<TransitPalette> {
   TransitPalette lerp(TransitPalette? other, double t) => other == null || t < 0.5 ? this : other;
 }
 
-const _openFreeMap = 'https://tiles.openfreemap.org/styles/';
+/// OpenFreeMap's styles. Override with `--dart-define=MAP_STYLE_BASE_URL=.../` (trailing slash),
+/// for instance to an address that does not answer, to see the plain style of `map_style.dart`.
+const _openFreeMap = String.fromEnvironment(
+  'MAP_STYLE_BASE_URL',
+  defaultValue: 'https://tiles.openfreemap.org/styles/',
+);
 
 const noordaLight = TransitPalette(
   mapStyle: '${_openFreeMap}positron',

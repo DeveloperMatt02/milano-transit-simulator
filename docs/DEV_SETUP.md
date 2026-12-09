@@ -81,6 +81,7 @@ flutter build web --release && python3 -m http.server 8099 --directory build/web
 
 - **Android without a local SDK:** every push that touches the app runs the *Flutter app* workflow, which builds an arm64 release APK, signed with the debug key until F5. Download the `apk-arm64` artifact from the run on GitHub, then install it with `adb install -r milano-transit-<sha>.apk` or by opening the file on the phone.
 - **Data:** the app downloads the GTFS datasets from the published site. To test against a local build, pass its address: `--dart-define=GTFS_BASE_URL=http://localhost:8000/data/gtfs/`, after `scripts/build_gtfs.py` and `npm start` from the repository root.
+- **Base map without OpenFreeMap:** `--dart-define=MAP_STYLE_BASE_URL=http://127.0.0.1:9/` points the styles at an address that does not answer; 10 s after the map is created it switches to the plain style, with the metro and the vehicles on a plain background.
 - **The map needs WebGL.** The browser pane of the Claude desktop app has none, so the map stays empty there while the status panel works. Use Chrome, or headless Chrome with software rendering: `--headless=new --use-angle=swiftshader --enable-unsafe-swiftshader`.
 - **Goldens:** regenerate them with Flutter 3.47.7 only (`flutter test --update-goldens`).
 
