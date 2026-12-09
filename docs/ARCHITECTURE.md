@@ -273,7 +273,7 @@ graph LR
   - Visual style (Automatic, Noorda light, Noorda dark) and language (device, Italiano, English), as in the Lite app. The choices are saved under the Lite app's keys and values (`mts.theme`, `mts.lang`) through the small `Preferences` interface: with `shared_preferences` on Android and iOS, and on the web as plain `localStorage` strings, as the Lite app writes them. shared_preferences_web would store JSON (`"it"`), which the Lite app does not read, and from F5 both apps share an origin (F4 review M1). Tests replace the store with an in-memory one; a browser test, run by CI in Chrome, checks the web store against `localStorage`.
   - They are read before the first frame, so the saved theme shows at once; `?lang=` still wins over the saved language.
   - An "About" section carries the brand commitments of PRODUCT.md: simulated positions, not live; independent project, not affiliated with ATM S.p.A.; the GTFS release and the attribution from the dataset's `meta.json`; the source of the estimated times; the base map attribution; the source code; the licences page, bundled fonts included.
-  - The Lite app's interface sounds are not ported.
+  - The Lite app's interface sounds are not ported, by the author's decision: Android and iOS apps seldom play sounds of their own (PRODUCT principle 5, ROADMAP 2026-12-09).
 * **Lines.** The lines button in the status panel opens the lines list at `/lines`, the Lite app's lines tab in one list:
   - metro first, then the other lines with numbers by value (`2` before `15`) and the rest in natural order (`N3` before `N25`);
   - filters by kind (all, metro, tram, trolleybus, bus) and a search on the line number;
