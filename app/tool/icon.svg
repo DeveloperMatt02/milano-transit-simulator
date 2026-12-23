@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The app's mark (author's choice, 2026-12-23): an M drawn as a route, a station at each
+       end and a vehicle on its way. No background: tool/make_icons.sh adds #111418. The gaps
+       are cut out, not painted, because Android's themed icons use the shape alone. -->
+  <mask id="gaps">
+    <rect width="1024" height="1024" fill="#fff"/>
+    <g fill="#000"><circle cx="282" cy="676" r="43"/><circle cx="742" cy="676" r="43"/><circle cx="512" cy="536" r="118"/></g>
+  </mask>
+  <g mask="url(#gaps)">
+    <path d="M282 676V306L512 536L742 306V676" fill="none" stroke="#F1F2F4" stroke-width="88" stroke-linejoin="round"/>
+    <g fill="#F1F2F4"><circle cx="282" cy="676" r="89"/><circle cx="742" cy="676" r="89"/></g>
+  </g>
+  <circle cx="512" cy="536" r="84" fill="#FF3B2F"/>
+</svg>

@@ -85,6 +85,10 @@ flutter build web --release && python3 -m http.server 8099 --directory build/web
 - **The map needs WebGL.** The browser pane of the Claude desktop app has none, so the map stays empty there while the status panel works. Use Chrome, or headless Chrome with software rendering: `--headless=new --use-angle=swiftshader --enable-unsafe-swiftshader`.
 - **Goldens:** regenerate them with Flutter 3.47.7 only (`flutter test --update-goldens`).
 
+### App icons
+
+The mark is `app/tool/icon.svg`. After a change, `cd app && tool/make_icons.sh` redraws every icon of the web, Android and iOS apps; it needs ImageMagick 7 with librsvg (`sudo dnf install ImageMagick`).
+
 ### Impeccable (UI design and audits, from F4)
 
 [Impeccable](https://impeccable.style/docs/) adds design skills, agents and a UI anti-pattern detector to Claude Code. It is installed per machine, pinned to a release at least two weeks old:
