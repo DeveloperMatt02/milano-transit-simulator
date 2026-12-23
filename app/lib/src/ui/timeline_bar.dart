@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../sim/time_travel.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'adaptive.dart';
 
 /// Time travel, shown when real time is off (Lite app's timeline): play/pause, speed up to 60×,
 /// the date (shortcuts and a calendar, author's decision), a slider over the service day
@@ -84,11 +85,11 @@ class TimelineBar extends ConsumerWidget {
                     final first = asDate(today.addDays(-7));
                     final last = asDate(today.addDays(60));
                     final shown = asDate(date);
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: shown,
-                      firstDate: shown.isBefore(first) ? shown : first,
-                      lastDate: shown.isAfter(last) ? shown : last,
+                    final picked = await pickDate(
+                      context,
+                      initial: shown,
+                      first: shown.isBefore(first) ? shown : first,
+                      last: shown.isAfter(last) ? shown : last,
                     );
                     if (picked != null) notifier.setDate(CivilDate(picked.year, picked.month, picked.day));
                   },

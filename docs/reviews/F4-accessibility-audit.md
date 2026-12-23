@@ -207,6 +207,6 @@ Found while testing the fixes, and fixed in the same commits:
 The step also added a message in place of the map when the browser has no WebGL (`a7f86fa`).
 
 Left:
-- **Material controls on iOS.** This is PRODUCT.md principle 5, the author's decision, and iOS is not built yet.
+- **Material controls on iOS.** Done on 2026-12-23, by the author's decision (`app/lib/src/ui/adaptive.dart`); untried on iOS, which is not built yet.
 - **Type sizes.** They stay as they are until DESIGN.md exists.
 - **Untried.** TalkBack on the phone and VoiceOver.

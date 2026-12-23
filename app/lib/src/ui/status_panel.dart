@@ -5,6 +5,7 @@ import 'package:transit_core/transit_core.dart';
 import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../theme/noorda.dart';
+import 'adaptive.dart';
 
 /// What the status panel shows about the timetable (ADR 0006 notices).
 enum TimetableStatus { loading, official, estimated, failed }
@@ -154,7 +155,7 @@ class StatusPanel extends StatelessWidget {
                   Row(
                     children: [
                       if (status == TimetableStatus.loading) ...[
-                        SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2, color: p.fg2)),
+                        Spinner(size: 14, color: p.fg2),
                         const SizedBox(width: 8),
                       ],
                       Flexible(
@@ -182,7 +183,7 @@ class StatusPanel extends StatelessWidget {
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.fg),
                             ),
                           ),
-                          Switch(value: realTime ?? true, onChanged: onRealTimeChanged, activeTrackColor: p.accent),
+                          AppSwitch(value: realTime ?? true, onChanged: onRealTimeChanged),
                         ],
                       ),
                     ),

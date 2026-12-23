@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'adaptive.dart';
 import 'detail_sheet.dart' show DataBox;
 import 'line_badge.dart';
 import 'line_details.dart';
@@ -48,82 +49,93 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: l.linesSearchPlaceholder,
-                  prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                ),
-                textInputAction: TextInputAction.search,
-                onChanged: (text) => setState(() => _query = text),
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Row(
+        // The search, the filters and the notice scroll away with the list (author's decision,
+        // 2026-12-23): fixed, at text ×2 on a small phone they left the list 113 dp.
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (mode, label) in [
-                    (null, l.filterAll),
-                    (TransitMode.metro, l.filterMetro),
-                    (TransitMode.tram, l.filterTram),
-                    (TransitMode.trolleybus, l.filterFilobus),
-                    (TransitMode.bus, l.filterBus),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ChoiceChip(
-                        side: chipFocusRing(context),
-                        label: Text(label),
-                        selected: _mode == mode,
-                        onSelected: (_) => setState(() => _mode = mode),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: l.linesSearchPlaceholder,
+                        prefixIcon: const Icon(Icons.search),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
                       ),
+                      textInputAction: TextInputAction.search,
+                      onChanged: (text) => setState(() => _query = text),
+                    ),
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Row(
+                      children: [
+                        for (final (mode, label) in [
+                          (null, l.filterAll),
+                          (TransitMode.metro, l.filterMetro),
+                          (TransitMode.tram, l.filterTram),
+                          (TransitMode.trolleybus, l.filterFilobus),
+                          (TransitMode.bus, l.filterBus),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: ChoiceChip(
+                              side: chipFocusRing(context),
+                              label: Text(label),
+                              selected: _mode == mode,
+                              onSelected: (_) => setState(() => _mode = mode),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (day != null && !day.schedule.feedCoversDate)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Text(
+                        l.noticeAppEstimated,
+                        style: TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn),
+                      ),
+                    ),
+                  Divider(height: 1, color: p.hair),
+                  if (day != null && lines.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(l.linesNone, style: TextStyle(color: p.fg2)),
                     ),
                 ],
               ),
             ),
-            if (day != null && !day.schedule.feedCoversDate)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  l.noticeAppEstimated,
-                  style: TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: p.warn),
+            if (day == null)
+              const SliverFillRemaining(hasScrollBody: false, child: Center(child: Spinner()))
+            else if (lines.isNotEmpty)
+              // Clear of the system bar at the end, as a ListView does by itself.
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                sliver: SliverList.separated(
+                  itemCount: lines.length + 1,
+                  separatorBuilder: (_, _) => Divider(height: 1, color: p.hair),
+                  itemBuilder: (context, i) => i == lines.length
+                      ? _NetworkStats(day: day, running: counts.values.fold(0, (sum, n) => sum + n))
+                      : _LineRow(
+                          line: lines[i],
+                          running: counts[lines[i].id] ?? 0,
+                          // Per line only while the official timetable is valid: otherwise the
+                          // app-wide notice above covers every line (ADR 0006).
+                          estimated: day.schedule.feedCoversDate && lines[i].source == TimetableSource.synthetic,
+                          selected: lines[i].id == shown,
+                          onTap: () {
+                            ref.read(shownLineProvider.notifier).show(lines[i].id);
+                            context.go('/');
+                          },
+                        ),
                 ),
               ),
-            Divider(height: 1, color: p.hair),
-            Expanded(
-              child: day == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : lines.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(l.linesNone, style: TextStyle(color: p.fg2)),
-                    )
-                  : ListView.separated(
-                      itemCount: lines.length + 1,
-                      separatorBuilder: (_, _) => Divider(height: 1, color: p.hair),
-                      itemBuilder: (context, i) => i == lines.length
-                          ? _NetworkStats(day: day, running: counts.values.fold(0, (sum, n) => sum + n))
-                          : _LineRow(
-                              line: lines[i],
-                              running: counts[lines[i].id] ?? 0,
-                              // Per line only while the official timetable is valid: otherwise the
-                              // app-wide notice above covers every line (ADR 0006).
-                              estimated: day.schedule.feedCoversDate && lines[i].source == TimetableSource.synthetic,
-                              selected: lines[i].id == shown,
-                              onTap: () {
-                                ref.read(shownLineProvider.notifier).show(lines[i].id);
-                                context.go('/');
-                              },
-                            ),
-                    ),
-            ),
           ],
         ),
       ),

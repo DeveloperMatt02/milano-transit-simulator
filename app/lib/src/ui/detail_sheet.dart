@@ -7,6 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'adaptive.dart';
 import 'departure_board.dart';
 import 'line_badge.dart';
 import 'line_details.dart';
@@ -240,7 +241,7 @@ class StationDetails extends ConsumerWidget {
         if (day == null)
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: Spinner()),
           )
         else
           DepartureBoard(day: day, placeId: placeId),
@@ -281,7 +282,7 @@ class VehicleDetails extends ConsumerWidget {
     if (day == null) {
       return const Padding(
         padding: EdgeInsets.all(16),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: Spinner()),
       );
     }
     if (v == null) return const SizedBox(height: 120); // closing: the trip has ended

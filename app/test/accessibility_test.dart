@@ -1,5 +1,6 @@
 // Accessibility of the app (docs/reviews/F4-accessibility-audit.md): large text and small or
 // short screens, the guidelines Flutter checks, and what screen readers and keyboards get.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -266,7 +267,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(en.statsStops.toUpperCase()),
         100,
-        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)),
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
       );
       await tester.pump();
       expect(tester.takeException(), isNull); // no overflow
@@ -277,6 +278,40 @@ void main() {
       }
       expect(tester.getSemantics(find.text(en.statsTitle.toUpperCase())).flagsCollection.isHeader, isTrue);
       semantics.dispose();
+    });
+
+    testWidgets('at text ×2 the search and filters scroll away: the list gets the whole page', (tester) async {
+      await _pumpApp(tester, textScale: 2.0);
+      _container(tester).read(routerProvider).go(linesPath);
+      await _frames(tester);
+      await tester.enterText(find.byType(TextField), '1');
+      await tester.pump();
+      final page = _rect(tester, find.byType(CustomScrollView));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pump();
+      expect(tester.takeException(), isNull); // no overflow
+      // Rows fill the page from its top edge, where the search was.
+      final rows = [for (final e in find.byType(ListTile).evaluate()) tester.getRect(find.byWidget(e.widget))];
+      expect(rows.where((r) => r.top <= page.top && r.bottom > page.top), isNotEmpty);
+      expect(find.byType(TextField).hitTestable(), findsNothing);
+
+      // Back at the top the search still holds what was typed.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 2000));
+      await tester.pump();
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
+      expect(find.widgetWithText(TextField, '1'), findsOneWidget);
+    });
+
+    testWidgets('the lines list ends clear of the system bar', (tester) async {
+      tester.view.padding = const FakeViewPadding(bottom: 40);
+      await _pumpApp(tester);
+      _container(tester).read(routerProvider).go(linesPath);
+      await _frames(tester);
+      await tester.enterText(find.byType(TextField), 'M1');
+      await tester.pump();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pump();
+      expect(_rect(tester, find.byType(DataBox).last).bottom, lessThanOrEqualTo(740 - 40));
     });
 
     testWidgets('the lines list keeps its search and filters clear of a side cutout', (tester) async {
@@ -388,6 +423,127 @@ void main() {
       await _frames(tester);
       expect(find.byType(DepartureBoard), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is RichText && w.overflow == TextOverflow.ellipsis), findsNothing);
+    });
+  });
+
+  // The iOS app cannot run on the development PC: these run its controls on Flutter's test engine.
+  group('Apple controls in the iOS app (PRODUCT.md principle 5)', () {
+    final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+    final others = TargetPlatformVariant(TargetPlatform.values.toSet()..remove(TargetPlatform.iOS));
+
+    /// iOS asks for 44 pt targets, labels and contrast.
+    Future<void> meetsAppleGuidelines(WidgetTester tester, String where) async {
+      for (final guideline in [iOSTapTargetGuideline, labeledTapTargetGuideline, textContrastGuideline]) {
+        final result = await guideline.evaluate(tester);
+        expect(result.passed, isTrue, reason: '$where, ${guideline.description}: ${result.reason}');
+      }
+    }
+
+    for (final (theme, scale) in [(ThemeMode.light, 1.0), (ThemeMode.dark, 2.0)]) {
+      testWidgets('switch, choices and date wheels, ${theme.name}, text ×$scale', variant: ios, (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pumpApp(tester, textScale: scale);
+        final c = _container(tester);
+        c.read(themeModeProvider.notifier).set(theme);
+        await _frames(tester);
+
+        expect(find.byType(CupertinoSwitch), findsOneWidget);
+        expect(find.byType(Switch), findsNothing);
+        await meetsAppleGuidelines(tester, 'map');
+
+        await tester.tap(find.byTooltip(en.timeTravelPickDate));
+        await _frames(tester);
+        expect(find.byType(CupertinoDatePicker), findsOneWidget);
+        expect(find.byType(DatePickerDialog), findsNothing);
+        expect(tester.takeException(), isNull); // no overflow
+        await meetsAppleGuidelines(tester, 'date wheels');
+        await tester.tap(find.text('Cancel'));
+        await _frames(tester);
+        expect(find.byType(CupertinoDatePicker), findsNothing);
+
+        c.read(routerProvider).go(settingsPath);
+        await _frames(tester);
+        expect(find.byType(CupertinoRadio<ThemeMode>), findsNWidgets(3));
+        await meetsAppleGuidelines(tester, 'settings');
+        expect(tester.takeException(), isNull);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('they do what the Material ones do', variant: ios, (tester) async {
+      await _pumpApp(tester);
+      final c = _container(tester);
+      final before = c.read(serviceDateProvider);
+
+      // The wheels: Cancel keeps the date, OK takes the day rolled to.
+      Future<void> roll(String button) async {
+        await tester.tap(find.byTooltip(en.timeTravelPickDate));
+        await _frames(tester);
+        await tester.drag(find.text('${before.day}').first, const Offset(0, -64), warnIfMissed: false);
+        await _frames(tester);
+        await tester.tap(find.text(button));
+        await _frames(tester);
+      }
+
+      await roll('Cancel');
+      expect(c.read(serviceDateProvider), before);
+      await roll('OK');
+      final picked = c.read(serviceDateProvider);
+      expect(picked > before, isTrue);
+      expect((picked.year, picked.month), (before.year, before.month));
+
+      await tester.tap(find.byType(CupertinoSwitch));
+      await _frames(tester);
+      expect(c.read(simControlsProvider).realTime, isTrue);
+
+      c.read(routerProvider).go(settingsPath);
+      await _frames(tester);
+      await tester.tap(find.text(en.themeNoordaDark));
+      await _frames(tester);
+      expect(c.read(themeModeProvider), ThemeMode.dark);
+      await tester.tap(find.text(en.languageItalian));
+      await _frames(tester);
+      expect(c.read(localeProvider), const Locale('it'));
+    });
+
+    testWidgets('the wheels stay inside the range of the calendar', variant: ios, (tester) async {
+      await _pumpApp(tester);
+      final c = _container(tester);
+      final today = c.read(clockProvider).milanNow.serviceDate;
+      await tester.tap(find.byTooltip(en.timeTravelPickDate));
+      await _frames(tester);
+      final wheels = tester.widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker));
+      final last = today.addDays(60);
+      expect(wheels.maximumDate, DateTime(last.year, last.month, last.day));
+      // Mid-roll the wheels report days past the end: OK takes the last day allowed.
+      wheels.onDateTimeChanged(wheels.maximumDate!.add(const Duration(days: 5)));
+      await tester.tap(find.text('OK'));
+      await _frames(tester);
+      expect(c.read(serviceDateProvider), last);
+    });
+
+    testWidgets('the time slider still says the time', variant: ios, (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpApp(tester);
+      expect(find.byType(CupertinoSlider), findsNothing);
+      expect(find.byType(Slider), findsOneWidget);
+      expect(find.semantics.byValue('08:00'), findsOne); // not a percentage
+      semantics.dispose();
+    });
+
+    testWidgets('every other platform keeps the Material controls', variant: others, (tester) async {
+      await _pumpApp(tester);
+      expect(find.byType(CupertinoSwitch), findsNothing);
+      expect(find.byType(Switch), findsOneWidget);
+      await tester.tap(find.byTooltip(en.timeTravelPickDate));
+      await _frames(tester);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await tester.tapAt(Offset.zero);
+      await _frames(tester);
+      _container(tester).read(routerProvider).go(settingsPath);
+      await _frames(tester);
+      expect(find.byType(CupertinoRadio<ThemeMode>), findsNothing);
+      expect(find.byType(RadioListTile<ThemeMode>), findsNWidgets(3));
     });
   });
 }

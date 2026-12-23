@@ -584,7 +584,7 @@ void main() {
       await tester.scrollUntilVisible(
         title,
         400,
-        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)),
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
       );
       expect(title, findsOneWidget);
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'adaptive.dart';
 
 /// Settings as in the Lite app (visual style, language), saved between runs, and the brand
 /// commitments of PRODUCT.md: simulated positions, not affiliated with ATM, attributions,
@@ -43,7 +44,7 @@ class SettingsScreen extends ConsumerWidget {
                   (ThemeMode.light, l.themeNoordaLight, l.themeNoordaLightDesc),
                   (ThemeMode.dark, l.themeNoordaDark, l.themeNoordaDarkDesc),
                 ])
-                  RadioListTile<ThemeMode>(value: mode, title: Text(title), subtitle: Text(subtitle)),
+                  ChoiceRow<ThemeMode>(value: mode, title: title, subtitle: subtitle),
               ],
             ),
           ),
@@ -59,7 +60,7 @@ class SettingsScreen extends ConsumerWidget {
                   ('it', l.languageItalian),
                   ('en', l.languageEnglish),
                 ])
-                  RadioListTile<String>(value: code, title: Text(title)),
+                  ChoiceRow<String>(value: code, title: title),
               ],
             ),
           ),

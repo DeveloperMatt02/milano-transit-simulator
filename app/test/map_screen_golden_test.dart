@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:milano_transit/src/app.dart';
 import 'package:milano_transit/src/data/gtfs_repository.dart';
 import 'package:milano_transit/src/map/transit_map.dart';
+import 'package:milano_transit/src/router.dart';
 import 'package:milano_transit/src/sim/service_day.dart';
 import 'package:milano_transit/src/state/providers.dart';
 import 'package:transit_core/transit_core.dart';
@@ -74,6 +75,37 @@ void main() {
         matchesGoldenFile('goldens/line_${brightness.name}_${locale.languageCode}.png'),
       );
     });
+
+    testWidgets(
+      'iOS app: date wheels and settings, ${brightness.name}, ${locale.languageCode}',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        await pumpApp(tester);
+        final container = ProviderScope.containerOf(tester.element(find.byType(MilanoTransitApp)));
+        container.read(simControlsProvider.notifier).setRealTime(false);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byIcon(Icons.calendar_month));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        await expectLater(
+          find.byType(MilanoTransitApp),
+          matchesGoldenFile('goldens/ios_date_${brightness.name}_${locale.languageCode}.png'),
+        );
+        await tester.tapAt(const Offset(200, 20)); // outside the sheet: closes it
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        container.read(routerProvider).go(settingsPath);
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        await expectLater(
+          find.byType(MilanoTransitApp),
+          matchesGoldenFile('goldens/ios_settings_${brightness.name}_${locale.languageCode}.png'),
+        );
+      },
+    );
 
     testWidgets('station board, ${brightness.name}, ${locale.languageCode}', (tester) async {
       final map = await pumpApp(tester);

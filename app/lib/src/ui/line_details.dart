@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../sim/service_day.dart';
 import '../state/providers.dart';
 import '../theme/noorda.dart';
+import 'adaptive.dart';
 import 'departure_board.dart';
 import 'detail_sheet.dart';
 import 'line_badge.dart';
@@ -37,7 +38,7 @@ class LineDetails extends ConsumerWidget {
     if (day == null) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: Spinner()),
       );
     }
     final info = day.line(lineId);
