@@ -47,7 +47,8 @@ It is not a journey planner and not live tracking, because no real-time data exi
   - themes and IT/EN;
   - bottom sheets, departure boards, vehicle tracking, time travel (pause, up to 60×, a date with shortcuts instead of the Lite app's day type, preset scenarios);
   - search, settings, accessibility.
-- **Later (F6):** surface routes along the streets, frequency heat-map, journey planner between two stops, suburban S lines if a usable feed exists, M5 Monza extension.
+- **Beyond the Lite app:** lines and vehicles along streets and tunnels (ADR 0007).
+- **Later (F6):** frequency heat-map, journey planner between two stops, suburban S lines if a usable feed exists, M5 Monza extension.
 - **Technical constraints:**
   - Flutter 3.47.7 and `maplibre_gl` 0.27, with viewport culling for the whole network ([ADR 0005](docs/adr/0005-map-library-maplibre-gl.md));
   - all timetable and position logic lives in `packages/transit_core`, and the UI only shows its results;

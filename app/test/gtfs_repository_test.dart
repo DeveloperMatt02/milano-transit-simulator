@@ -242,6 +242,40 @@ void main() {
     });
   });
 
+  group('a data file of another build, as a cache of the site may answer (F4 Gemini review #12)', () {
+    String stamped(String builtAt) => '{"version":1,"built_at":"$builtAt","stops":[]}';
+    GtfsFiles dataset(String builtAt, {String? network}) => GtfsFiles(
+      meta: '{"version":1,"built_at":"$builtAt"}',
+      network: network ?? stamped(builtAt),
+      timetable: stamped(builtAt),
+      shapes: stamped(builtAt),
+    );
+
+    test('is downloaded again', () async {
+      final site = _Site(dataset('b2', network: stamped('b1')))
+        ..next = dataset('b2')
+        ..switchAfter = 4; // meta.json and the three files, then the site answers as it should
+      final load = await GtfsRepository(fetch: site.fetch).load();
+      expect(load.origin, GtfsOrigin.network);
+      expect(GtfsFiles.stampOf(load.files!.network), 'b2');
+      expect(site.builds['network.json'], hasLength(2));
+    });
+
+    test('is never used: the saved copy stays', () async {
+      final site = _Site(dataset('b2', network: stamped('b1')));
+      final load = await GtfsRepository(fetch: site.fetch, cache: _MemoryCache(dataset('b0'))).load();
+      expect(load.origin, GtfsOrigin.cache);
+      expect(load.files!.builtAt, 'b0');
+      expect(load.error, isStateError);
+    });
+
+    test('files without a stamp, built before it was added, are accepted', () async {
+      expect(GtfsFiles.stampOf('{"version":1,"window":{"built_at":"x"}}'), isNull);
+      final load = await GtfsRepository(fetch: _Site(_files('b1')).fetch).load();
+      expect(load.origin, GtfsOrigin.network);
+    });
+  });
+
   test('a deploy during the download is retried, so the files are of one build', () async {
     final site = _Site(_files('b1'))
       ..next = _files('b2')

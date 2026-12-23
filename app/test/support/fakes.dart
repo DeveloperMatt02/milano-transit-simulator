@@ -12,7 +12,7 @@ class FakeMap implements TransitMapController {
   final focuses = <(double, double, double?, Offset)>[];
 
   /// Places ringed (null: cleared).
-  final marks = <(double, double)?>[];
+  final marks = <List<(double, double)>>[];
 
   /// Lines shown: (routes, stops); empty collections when cleared.
   final lines = <({Json routes, Json stops})>[];
@@ -45,7 +45,7 @@ class FakeMap implements TransitMapController {
   }
 
   @override
-  Future<void> markPlace(double? lat, double? lon) async => marks.add(lat == null || lon == null ? null : (lat, lon));
+  Future<void> markPlace(List<(double, double)> positions) async => marks.add(positions);
 
   /// False: the platform map never gets ready (no WebGL, or its style did not load).
   bool ready = true;

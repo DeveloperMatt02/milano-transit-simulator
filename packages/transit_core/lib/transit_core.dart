@@ -11,6 +11,7 @@ export 'src/engine.dart';
 export 'src/geo.dart';
 export 'src/gtfs.dart';
 export 'src/lines.dart';
+export 'src/paths.dart';
 export 'src/schedule.dart';
 export 'src/synthetic.dart';
 export 'src/time.dart';

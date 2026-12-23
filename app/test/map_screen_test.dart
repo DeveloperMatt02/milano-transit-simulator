@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -447,12 +446,7 @@ void main() {
   testWidgets('a newer dataset replaces the day of the same date: drawn again, the line stays shown', (tester) async {
     // F4 Gemini review #11: the saved copy first, then the build downloaded meanwhile.
     final saved = fixtureGtfs();
-    final newer = GtfsFiles(
-      meta: jsonEncode((jsonDecode(saved.meta) as Map<String, dynamic>)..['built_at'] = 'newer'),
-      network: saved.network,
-      timetable: saved.timetable,
-      shapes: saved.shapes,
-    );
+    final newer = rebuiltAs(saved, 'newer');
     final loads = StreamController<GtfsLoad>()..add(GtfsLoad(saved, GtfsOrigin.cache));
     addTearDown(loads.close);
     final cache = _WrittenCache();
@@ -1004,12 +998,16 @@ void main() {
       expect(find.byType(StationDetails), findsOneWidget);
       expect(find.text('Duomo'), findsOneWidget);
       expect(map.focuses.last.$3, 15);
-      expect(map.marks.last, isNotNull);
+      // M1 and M3 stop about 115 m apart: both rings, and the camera between them.
+      final [m1, m3] = map.marks.last;
+      expect(haversine(m1.$1, m1.$2, m3.$1, m3.$2), closeTo(115, 15));
+      expect(map.focuses.last.$1, closeTo((m1.$1 + m3.$1) / 2, 1e-9));
+      expect(map.focuses.last.$2, closeTo((m1.$2 + m3.$2) / 2, 1e-9));
 
       await tester.tap(find.byTooltip(en.panelClose));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(map.marks.last, isNull);
+      expect(map.marks.last, isEmpty);
     });
 
     testWidgets('the same station found again after the map moved: the camera goes back to it', (tester) async {

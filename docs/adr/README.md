@@ -10,3 +10,4 @@ Short records of the decisions that shape the project: context, options consider
 | [0004](0004-gtfs-dataset-format-and-refresh.md) | GTFS dataset format, per-route fallback and refresh | Accepted · refines 0002 · fallback rule refined by 0006 |
 | [0005](0005-map-library-maplibre-gl.md) | Map library: maplibre_gl | Accepted |
 | [0006](0006-fallback-rule-per-line-and-day.md) | Fallback rule per line and day | Accepted · refines 0004 |
+| [0007](0007-paths-between-stops.md) | Paths along streets and tunnels, by pair of stops | Accepted |

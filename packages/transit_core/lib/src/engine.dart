@@ -1,7 +1,9 @@
 /// Simulation engine: vehicle positions and departure boards for one service day.
 ///
-/// Same results as js/simulation-engine.js (checked by the parity tests), with indexes so the
-/// cost no longer grows with the number of trips of the day (F0 review, finding H1):
+/// Without [StopPaths], same results as js/simulation-engine.js (checked by the parity tests).
+/// With them, vehicles follow the streets and tunnels instead of a straight line.
+///
+/// Indexes keep the cost from growing with the number of trips of the day (F0 review, finding H1):
 /// - trips are bucketed by time (default 5 minutes), so a frame only visits candidate trips;
 /// - every place has its visits sorted by departure time, for departure boards (binary search);
 /// - the position inside a trip is found by binary search.
@@ -10,6 +12,7 @@ library;
 import 'dart:typed_data';
 
 import 'geo.dart';
+import 'paths.dart';
 import 'time.dart';
 import 'trip.dart';
 
@@ -85,15 +88,27 @@ const _fallbackLon = 9.19;
 
 class TransitEngine {
   /// [trips] are sorted by start time if they are not already (stable).
-  TransitEngine(List<Trip> trips, this.places, {this.bucketSeconds = 300})
+  TransitEngine(List<Trip> trips, this.places, {this.bucketSeconds = 300, StopPaths? paths})
     : assert(bucketSeconds > 0),
+      paths = paths ?? StopPaths.none(),
       trips = List.unmodifiable(sortTripsByStart(trips)) {
     _buildIndexes();
   }
 
   final List<Trip> trips;
   final PlaceRegistry places;
+
+  /// The way between consecutive stops; a straight line where it is not known.
+  final StopPaths paths;
   final int bucketSeconds;
+
+  /// A path whose end is farther than this from its place is not used. Metro stations have one
+  /// point for all their lines, up to 239 m from a platform (Loreto).
+  static const maxPathOffsetMetres = 300.0;
+
+  /// Paths of the stop lists seen so far. Trips of one pattern share their list, so a frame does
+  /// one lookup per vehicle.
+  final Map<List<String>, List<StopPath?>> _pathsOfStops = Map.identity();
 
   final Map<int, List<int>> _buckets = {};
 
@@ -173,6 +188,21 @@ class TransitEngine {
     return out;
   }
 
+  /// The path from each stop of [stopIds] to the next (null: a straight line).
+  List<StopPath?> pathsAlong(List<String> stopIds) =>
+      _pathsOfStops[stopIds] ??= [for (var i = 0; i + 1 < stopIds.length; i++) _path(stopIds[i], stopIds[i + 1])];
+
+  StopPath? _path(String from, String to) {
+    final path = paths.between(from, to);
+    if (path == null) return null;
+    bool near((double, double) point, String id) {
+      final place = places[id];
+      return place != null && haversine(point.$1, point.$2, place.lat, place.lon) <= maxPathOffsetMetres;
+    }
+
+    return near(path.start, from) && near(path.end, to) ? path : null;
+  }
+
   /// Position and status of [trip] at service time [t]; null when it is not running.
   ///
   /// Same rule as the linear scan of the JS engine: the first stop whose dwell contains [t]
@@ -199,16 +229,26 @@ class TransitEngine {
     final hasNext = i + 1 < n;
     final next = hasNext ? places[trip.stopIds[i + 1]] : null;
 
+    final along = pathsAlong(trip.stopIds);
+    final ahead = hasNext ? along[i] : null;
+
     if (stoppedHere) {
+      // On the street or the track, where the way ahead starts, rather than at the stop's post.
+      final at = ahead?.start ?? (i > 0 ? along[i - 1]?.end : null);
       return VehicleState(
         trip: trip,
         status: VehicleStatus.stopped,
         stopIndex: i,
-        lat: here?.lat ?? _fallbackLat,
-        lon: here?.lon ?? _fallbackLon,
+        lat: at?.$1 ?? here?.lat ?? _fallbackLat,
+        lon: at?.$2 ?? here?.lon ?? _fallbackLon,
         secondsToNext: hasNext ? trip.arrivals[i + 1] - t : 0,
         speed: 0,
-        angle: here != null && next != null ? bearing(here.lat, here.lon, next.lat, next.lon) : 0,
+        angle:
+            ahead != null
+                ? ahead.at(0).$3
+                : here != null && next != null
+                ? bearing(here.lat, here.lon, next.lat, next.lon)
+                : 0,
         progress: n > 1 ? i / (n - 1) : 1.0,
         segmentProgress: 0,
       );
@@ -218,16 +258,23 @@ class TransitEngine {
     final departure = trip.departures[i];
     final duration = trip.arrivals[i + 1] - departure;
     final f = (t - departure) / duration;
-    final distance = haversine(here.lat, here.lon, next.lat, next.lon);
+    final distance = ahead?.length ?? haversine(here.lat, here.lon, next.lat, next.lon);
+    final (lat, lon, angle) =
+        ahead?.at(f.toDouble()) ??
+        (
+          here.lat + (next.lat - here.lat) * f,
+          here.lon + (next.lon - here.lon) * f,
+          bearing(here.lat, here.lon, next.lat, next.lon),
+        );
     return VehicleState(
       trip: trip,
       status: VehicleStatus.moving,
       stopIndex: i,
-      lat: here.lat + (next.lat - here.lat) * f,
-      lon: here.lon + (next.lon - here.lon) * f,
+      lat: lat,
+      lon: lon,
       secondsToNext: trip.arrivals[i + 1] - t,
       speed: jsRound((distance / duration) * 3.6),
-      angle: bearing(here.lat, here.lon, next.lat, next.lon),
+      angle: angle,
       progress: (i + f) / (n - 1),
       segmentProgress: f.toDouble(),
     );

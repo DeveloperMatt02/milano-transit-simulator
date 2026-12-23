@@ -154,7 +154,7 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
         if (vehicles[id] case final v?) (id: id, vehicle: true, lat: v.lat, lon: v.lon),
       // Metro stations and the shown line's stops.
       for (final id in hit.placeIds)
-        if (day.engine.places[id] case final place?) (id: id, vehicle: false, lat: place.lat, lon: place.lon),
+        for (final (lat, lon) in day.positionsOf(id)) (id: id, vehicle: false, lat: lat, lon: lon),
     ];
     final best = nearestCandidate(candidates, hit.lat, hit.lon);
     if (best == null) return;
@@ -203,14 +203,16 @@ class _MapScreenState extends ConsumerState<MapScreen> with SingleTickerProvider
     if (id == null) _placeFocused = null;
     if (id != _marked) {
       _marked = id;
-      final place = id == null ? null : day.engine.places[id];
-      unawaited(map.markPlace(place?.lat, place?.lon));
+      unawaited(map.markPlace(id == null ? const [] : day.positionsOf(id)));
     }
     if (selection is StationSelection && selection.focus && !identical(_placeFocused, selection)) {
       _placeFocused = selection;
-      final place = day.engine.places[selection.placeId];
-      if (place != null) {
-        _focus(map, place.lat, place.lon, zoom: 15, offset: uncoveredCentreOffset(_covered(details: true)));
+      final positions = day.positionsOf(selection.placeId);
+      if (positions.isNotEmpty) {
+        // Between the platforms of an interchange.
+        final lat = positions.fold(0.0, (sum, p) => sum + p.$1) / positions.length;
+        final lon = positions.fold(0.0, (sum, p) => sum + p.$2) / positions.length;
+        _focus(map, lat, lon, zoom: 15, offset: uncoveredCentreOffset(_covered(details: true)));
       }
     }
   }

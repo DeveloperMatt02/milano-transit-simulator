@@ -5,24 +5,34 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-/// The synthetic-timetable data bundled with the app (copied from js/data by
-/// tool/sync_synthetic_data.dart).
+/// The data bundled with the app: the synthetic timetable's (copied from js/data by
+/// tool/sync_synthetic_data.dart) and the paths between stops (scripts/stop_paths.py).
 class SyntheticFiles {
-  const SyntheticFiles({required this.metroNetwork, required this.metroFrequencies, required this.surfaceNetwork});
+  const SyntheticFiles({
+    required this.metroNetwork,
+    required this.metroFrequencies,
+    required this.surfaceNetwork,
+    required this.stopPaths,
+  });
 
   final String metroNetwork;
   final String metroFrequencies;
   final String surfaceNetwork;
 
+  /// Paths along the streets and tunnels, for the timetables and the releases of the feed that
+  /// have none.
+  final String stopPaths;
+
   static Future<SyntheticFiles> load(AssetBundle bundle) async {
-    final [metroNetwork, metroFrequencies, surfaceNetwork] = await Future.wait([
-      for (final name in const ['metro_network', 'metro_frequencies', 'surface_network'])
+    final [metroNetwork, metroFrequencies, surfaceNetwork, stopPaths] = await Future.wait([
+      for (final name in const ['metro_network', 'metro_frequencies', 'surface_network', 'stop_paths'])
         bundle.loadString('assets/data/$name.json', cache: false),
     ]);
     return SyntheticFiles(
       metroNetwork: metroNetwork,
       metroFrequencies: metroFrequencies,
       surfaceNetwork: surfaceNetwork,
+      stopPaths: stopPaths,
     );
   }
 }
@@ -50,6 +60,12 @@ class GtfsFiles {
     'shapes.json' => shapes,
     _ => throw ArgumentError.value(name, 'name'),
   };
+
+  static final _stamp = RegExp(r'^\{"version":\d+,"built_at":"([^"]*)"');
+
+  /// `built_at` at the start of a data file, without parsing it; null in datasets built before it
+  /// was added.
+  static String? stampOf(String file) => _stamp.firstMatch(file)?.group(1);
 
   /// `built_at` of a meta.json; [FormatException] when it is not a dataset's meta.
   static String builtAtOf(String meta) {

@@ -159,7 +159,9 @@ class GtfsRepository {
   }
 
   /// Null when the published build is [skipIfBuiltAt]. meta.json is read before and after the
-  /// other files: a deploy in between (twice a week) would mix two builds, so it retries once.
+  /// other files: a deploy in between (twice a week) would mix two builds, so it retries once. So
+  /// does a file of another build, which a cache of the site may still answer with (F4 Gemini
+  /// review #12).
   Future<GtfsFiles?> _download({String? skipIfBuiltAt}) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       final meta = await fetch('meta.json');
@@ -170,7 +172,8 @@ class GtfsRepository {
         fetch('timetable.json', build: builtAt),
         fetch('shapes.json', build: builtAt),
       ]);
-      if (GtfsFiles.builtAtOf(await fetch('meta.json')) == builtAt) {
+      final mixed = [network, timetable, shapes].map(GtfsFiles.stampOf).nonNulls.any((stamp) => stamp != builtAt);
+      if (!mixed && GtfsFiles.builtAtOf(await fetch('meta.json')) == builtAt) {
         return GtfsFiles(meta: meta, network: network, timetable: timetable, shapes: shapes);
       }
     }

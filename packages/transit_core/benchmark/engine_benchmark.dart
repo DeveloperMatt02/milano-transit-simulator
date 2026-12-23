@@ -69,9 +69,17 @@ void main(List<String> args) {
   final places = composer.places();
   final metro = scheduler.generateMetroSchedule(DayType.weekday);
 
-  final cases = <(String, List<Trip>, PlaceRegistry)>[
-    for (final factor in const [1, 5, 20]) ('metro ×$factor', _scale(metro, factor), places),
-    ('whole network (synthetic)', composer.compose(CivilDate(2026, 10, 5)).trips, places),
+  // The copy of the paths along the streets that the app carries.
+  final streets = StopPaths.fromJson(
+    jsonDecode(File('../../app/assets/data/stop_paths.json').readAsStringSync()) as Map<String, dynamic>,
+  );
+  final straight = StopPaths.none();
+  final network = composer.compose(CivilDate(2026, 10, 5)).trips;
+  final cases = <(String, List<Trip>, PlaceRegistry, StopPaths)>[
+    for (final factor in const [1, 5, 20]) ('metro ×$factor', _scale(metro, factor), places, straight),
+    ('whole network (synthetic)', network, places, straight),
+    ('metro ×20 along the tunnels', _scale(metro, 20), places, streets),
+    ('whole network (synthetic) along the streets', network, places, streets),
   ];
   final gtfsAt = args.indexOf('--gtfs');
   if (gtfsAt >= 0 && gtfsAt + 1 >= args.length) {
@@ -90,6 +98,7 @@ void main(List<String> args) {
       'whole network, GTFS $buildDay (${day.estimatedLines.length} lines estimated)',
       day.trips,
       withGtfs.places(),
+      streets,
     ));
   }
 
@@ -97,9 +106,9 @@ void main(List<String> args) {
   print('| case | trips | vehicles | index build ms | activeVehicles ms | departures($_station) ms |');
   print('|---|---|---|---|---|---|');
   final failures = <String>[];
-  for (final (name, trips, casePlaces) in cases) {
-    final build = _measure(() => TransitEngine(trips, casePlaces), 5);
-    final engine = TransitEngine(trips, casePlaces);
+  for (final (name, trips, casePlaces, paths) in cases) {
+    final build = _measure(() => TransitEngine(trips, casePlaces, paths: paths), 5);
+    final engine = TransitEngine(trips, casePlaces, paths: paths);
     for (var i = 0; i < 20; i++) {
       engine
         ..activeVehicles(_at)
@@ -109,7 +118,7 @@ void main(List<String> args) {
     final active = _measure(() => engine.activeVehicles(_at));
     final board = _measure(() => engine.departures(_station, _at));
     print('| $name | ${trips.length} | $vehicles | ${build.median.toStringAsFixed(1)} | $active | $board |');
-    if (name == 'metro ×20') {
+    if (name.startsWith('metro ×20')) {
       if (active.p95 > _activeBudgetMs) failures.add('activeVehicles p95 ${active.p95} ms > $_activeBudgetMs ms');
       if (board.p95 > _boardBudgetMs) failures.add('departures p95 ${board.p95} ms > $_boardBudgetMs ms');
     }

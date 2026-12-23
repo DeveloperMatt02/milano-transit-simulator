@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'calendar.dart';
 import 'geo.dart';
+import 'paths.dart';
 import 'time.dart';
 import 'trip.dart';
 
@@ -127,6 +128,7 @@ class GtfsDataset {
     required this.tripService,
     required this.shapes,
     required this.shapePrecision,
+    required this.paths,
     required this.meta,
     required this.listsAllRoutes,
   }) : _routesByName = {for (var i = 0; i < routes.length; i++) routes[i].name: i},
@@ -217,6 +219,7 @@ class GtfsDataset {
       tripService: _ints(trips['service']),
       shapes: [for (final s in (shapes?['shapes'] as List<dynamic>? ?? const <dynamic>[])) s as String],
       shapePrecision: (shapes?['precision'] as num?)?.toInt() ?? 5,
+      paths: StopPaths.fromJson(shapes),
       meta: meta ?? const {},
       listsAllRoutes: network['all_routes'] as bool? ?? false,
     );
@@ -246,6 +249,10 @@ class GtfsDataset {
 
   /// Decimal digits of the encoded polylines (`precision` in shapes.json).
   final int shapePrecision;
+
+  /// The shapes cut between consecutive stops (`paths` in shapes.json), without the shapes that
+  /// miss their stops; empty in datasets built before they were added.
+  final StopPaths paths;
   final Map<String, dynamic> meta;
 
   /// `network.routes` lists every route of the feed, also those without trips in the window

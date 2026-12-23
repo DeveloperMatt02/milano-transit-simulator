@@ -85,6 +85,15 @@ flutter build web --release && python3 -m http.server 8099 --directory build/web
 - **The map needs WebGL.** The browser pane of the Claude desktop app has none, so the map stays empty there while the status panel works. Use Chrome, or headless Chrome with software rendering: `--headless=new --use-angle=swiftshader --enable-unsafe-swiftshader`.
 - **Goldens:** regenerate them with Flutter 3.47.7 only (`flutter test --update-goldens`).
 
+### Paths between stops
+
+`app/assets/data/stop_paths.json` is the copy of the paths the app uses when the feed has none ([ADR 0007](adr/0007-paths-between-stops.md)). To renew it from a feed with good shapes in `data/raw/gtfs.zip` (the second command refuses a bad one):
+
+```bash
+python3 scripts/build_gtfs.py --start 2026-09-15 --days 35 --out /tmp/gtfs   # a window over the whole release
+python3 scripts/stop_paths.py /tmp/gtfs app/assets/data/stop_paths.json
+```
+
 ### App icons
 
 The mark is `app/tool/icon.svg`. After a change, `cd app && tool/make_icons.sh` redraws every icon of the web, Android and iOS apps; it needs ImageMagick 7 with librsvg (`sudo dnf install ImageMagick`).

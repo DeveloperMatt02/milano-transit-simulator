@@ -356,23 +356,22 @@ class _MapLibreTransitMapState extends State<MapLibreTransitMap> implements Tran
   }
 
   @override
-  Future<void> markPlace(double? lat, double? lon) async {
+  Future<void> markPlace(List<(double lat, double lon)> positions) async {
     final map = _map;
     if (map == null || !_layersAdded) return;
     await map.setGeoJsonSource(
       'selected-place',
-      lat == null || lon == null
-          ? _empty
-          : featureCollection([
-              {
-                'type': 'Feature',
-                'geometry': {
-                  'type': 'Point',
-                  'coordinates': [lon, lat],
-                },
-                'properties': <String, Object>{},
-              },
-            ]),
+      featureCollection([
+        for (final (lat, lon) in positions)
+          {
+            'type': 'Feature',
+            'geometry': {
+              'type': 'Point',
+              'coordinates': [lon, lat],
+            },
+            'properties': <String, Object>{},
+          },
+      ]),
     );
   }
 

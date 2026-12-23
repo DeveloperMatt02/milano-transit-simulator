@@ -111,13 +111,12 @@ void main() {
     expect(day.feedVersion, '?'); // not "null"
   });
 
-  test('metro lines are drawn with the coordinates the engine uses', () {
+  test('metro lines, stations and the lines through each place', () {
     final day = build(CivilDate(2026, 12, 9));
     expect(day.metroLines.map((l) => l.id), containsAll(['M1', 'M2', 'M3', 'M4', 'M5']));
     final m1 = day.metroLines.firstWhere((l) => l.id == 'M1');
     expect(m1.paths.every((p) => p.length > 1), isTrue);
     final station = day.metroStations.firstWhere((s) => s.place.id == 'duomo');
-    expect(m1.paths.expand((p) => p), contains((station.place.lat, station.place.lon)));
     expect(station.lines, ['M1', 'M3']);
     expect(station.isInterchange, isTrue);
     // Lines through each place today (stations and surface stops), and their modes.
@@ -182,12 +181,7 @@ void main() {
   });
 
   /// The fixture under another `built_at`; with [timetable], a build that cannot be used.
-  GtfsFiles rebuilt(String builtAt, {String? timetable}) => GtfsFiles(
-    meta: jsonEncode((jsonDecode(gtfs.meta) as Map<String, dynamic>)..['built_at'] = builtAt),
-    network: gtfs.network,
-    timetable: timetable ?? gtfs.timetable,
-    shapes: gtfs.shapes,
-  );
+  GtfsFiles rebuilt(String builtAt, {String? timetable}) => rebuiltAs(gtfs, builtAt, timetable: timetable);
   final broken = rebuilt('broken', timetable: '{"version": 1}');
   final newer = rebuilt('newer');
 

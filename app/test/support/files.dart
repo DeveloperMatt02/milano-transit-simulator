@@ -8,6 +8,7 @@ SyntheticFiles syntheticFiles() => SyntheticFiles(
   metroNetwork: File('assets/data/metro_network.json').readAsStringSync(),
   metroFrequencies: File('assets/data/metro_frequencies.json').readAsStringSync(),
   surfaceNetwork: File('assets/data/surface_network.json').readAsStringSync(),
+  stopPaths: File('assets/data/stop_paths.json').readAsStringSync(),
 );
 
 /// The core's GTFS fixture (release "999", window 2026-10-05 + 7 days; tram 15 covered until
@@ -30,3 +31,14 @@ void Function(Map<String, dynamic>) coverageEnd(String route, String date) => (n
     if ((r as Map<String, dynamic>)['name'] == route) r['coverage_end'] = date;
   }
 };
+
+/// [files] as another build of the dataset: every file carries its `built_at`.
+GtfsFiles rebuiltAs(GtfsFiles files, String builtAt, {String? timetable}) {
+  String stamp(String file) => file.replaceFirst('"built_at":"${files.builtAt}"', '"built_at":"$builtAt"');
+  return GtfsFiles(
+    meta: jsonEncode((jsonDecode(files.meta) as Map<String, dynamic>)..['built_at'] = builtAt),
+    network: stamp(files.network),
+    timetable: timetable ?? stamp(files.timetable),
+    shapes: stamp(files.shapes),
+  );
+}

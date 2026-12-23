@@ -25,8 +25,9 @@ abstract interface class TransitMapController {
   /// [animate] is false (the system asks for reduced motion).
   Future<void> focus(double lat, double lon, {double? zoom, Offset offset = Offset.zero, bool animate = true});
 
-  /// Rings the selected station or stop (surface stops are not drawn otherwise); null clears it.
-  Future<void> markPlace(double? lat, double? lon);
+  /// Rings the selected station or stop (surface stops are not drawn otherwise), at each of its
+  /// positions; none clears it.
+  Future<void> markPlace(List<(double lat, double lon)> positions);
 
   /// Replaces the line shown on the map: its routes and its stops (empty collections clear it).
   Future<void> showLine({required Json routes, required Json stops});

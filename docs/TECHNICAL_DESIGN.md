@@ -150,14 +150,14 @@ The sidebar statistics are computed, not hard-coded: vehicles currently running,
 * **Even spacing.** Within a band, trains are perfectly regular; the real timetable has irregular gaps, especially at the start and end of service.
 * **Band boundaries** (07:00, 09:30, 16:30, 19:30) and the 2-hour band length are assumptions – the dataset does not document them.
 * **Running times** are derived from straight-line distance and a constant average speed; acceleration, gradients and speed limits are ignored.
-* **Surface geometry** is drawn as straight segments between consecutive stops, not along the streets.
+* **Geometry** in the Lite app is straight segments between consecutive stops. The Flutter app follows streets and tunnels ([ADR 0007](adr/0007-paths-between-stops.md)).
 * **Branch patterns** (M1 alternation, M2 one-in-three to Assago) approximate ATM's typical service pattern.
 * **Data vintage.** The committed data is the winter 2024–25 timetable; rerun the pipeline to refresh it.
 
 ## 8. Possible extensions
 
-* Use the city's GTFS feed for real stop-by-stop times instead of synthesised ones — the feed is now published by the Comune di Milano and is planned for roadmap phase F1 ([ADR 0002](adr/0002-gtfs-primary-data-source.md)).
-* Snap surface routes to the street network (e.g. OSRM or OSM route relations).
+* ~~Use the city's GTFS feed for real stop-by-stop times instead of synthesised ones~~: done in the Flutter app (roadmap F1, F3 and F4, [ADR 0002](adr/0002-gtfs-primary-data-source.md)).
+* ~~Snap surface routes to the street network~~: done in the Flutter app with the feed's own shapes ([ADR 0007](adr/0007-paths-between-stops.md)).
 * Add the suburban railway (Passante / S lines) and the M4/M5 extensions as they open.
 * Heat-map mode showing frequency per segment and time of day.
 * Journey planner between two stations using the synthetic timetable.
@@ -206,7 +206,9 @@ All files carry `"version": 1`. Indices are positions in arrays: `stop`/`station
 
 **Times are GTFS times**, not the service-day model of §3: seconds after *noon minus 12 h* of the service date (midnight, except on the two daylight-saving days: 01:00 of the same day when clocks go back, e.g. 2026-10-25; 23:00 of the previous day when they go forward in March). For a trip and a stop *i*: arrival = `start + arrivals[i]`, departure = arrival + `dwells[i]`. The feed mixes two conventions for night trips: some start at 24:00 or later on their service date (≈ 4,500 in a full window, e.g. `25:30` for 01:30), others start before 03:00 on the next service date (≈ 760, night lines NM1–NM4, N25, 90…). The engine must convert every trip to wall-clock time (service date + time) before mapping it to the service-day timeline, and must not assume `start ≥ 03:00`.
 
-**`shapes.json`** — `{ "precision": 5, "shapes": ["encoded polyline", …] }`.
+**`shapes.json`** — `{ "precision": 5, "shapes": ["encoded polyline", …], "paths": { "11490>11492": "encoded polyline", … } }`. `paths` (optional) are the shapes cut between consecutive places, metro stations by their app id; a shape that misses its stops gives none and a warning ([ADR 0007](adr/0007-paths-between-stops.md)).
+
+Every file starts with `version` and `built_at` (optional in older datasets), so a reader can refuse files of two builds.
 
 **`meta.json`** — feed publisher and version, `start_date`, the per-mode `end_dates` declared by the feed, `last_service_date`, window, build time, counts, warnings and the CC BY attribution to show in the app.
 

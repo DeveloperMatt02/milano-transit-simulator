@@ -19,7 +19,8 @@ Output files (format version 1, documented in docs/TECHNICAL_DESIGN.md §9):
 
 * ``network.json``   stops, metro stations, every route of the feed (with ``coverage_start``/``coverage_end``), patterns
 * ``timetable.json`` window, services, profiles, trips (columnar)
-* ``shapes.json``    simplified route geometry as encoded polylines
+* ``shapes.json``    simplified route geometry as encoded polylines, and the same geometry cut
+  between consecutive stops (``paths``, see stop_paths.py)
 * ``meta.json``      feed version and validity, counts, warnings, attribution
 
 ``coverage_start`` and ``coverage_end`` are the first and last dates for which the feed has
@@ -49,10 +50,12 @@ import sys
 import tempfile
 import unicodedata
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from common import JS_DATA_DIR, RAW_DIR, REPO_ROOT, read_js_constant
+from polyline import decode_polyline, encode_polyline  # noqa: F401  (decode_polyline: tests)
+from stop_paths import stop_paths
 
 FORMAT_VERSION = 1
 DEFAULT_DAYS = 14
@@ -265,44 +268,6 @@ def simplify(points: list[tuple[float, float]], tolerance_m: float = SHAPE_TOLER
             stack.append((first, worst_i))
             stack.append((worst_i, last))
     return [p for p, k_ in zip(points, keep) if k_]
-
-
-def encode_polyline(points: list[tuple[float, float]], precision: int = 5) -> str:
-    """Google encoded polyline algorithm."""
-    factor = 10**precision
-    out, prev_lat, prev_lon = [], 0, 0
-    for lat, lon in points:
-        ilat, ilon = round(lat * factor), round(lon * factor)
-        for delta in (ilat - prev_lat, ilon - prev_lon):
-            value = ~(delta << 1) if delta < 0 else delta << 1
-            while value >= 0x20:
-                out.append(chr((0x20 | (value & 0x1F)) + 63))
-                value >>= 5
-            out.append(chr(value + 63))
-        prev_lat, prev_lon = ilat, ilon
-    return "".join(out)
-
-
-def decode_polyline(encoded: str, precision: int = 5) -> list[tuple[float, float]]:
-    factor = 10**precision
-    points, index, lat, lon = [], 0, 0, 0
-    while index < len(encoded):
-        for coordinate in range(2):
-            shift, result = 0, 0
-            while True:
-                byte = ord(encoded[index]) - 63
-                index += 1
-                result |= (byte & 0x1F) << shift
-                shift += 5
-                if byte < 0x20:
-                    break
-            delta = ~(result >> 1) if result & 1 else result >> 1
-            if coordinate == 0:
-                lat += delta
-            else:
-                lon += delta
-        points.append((lat / factor, lon / factor))
-    return points
 
 
 # --------------------------------------------------------------------------- metro stations
@@ -605,6 +570,14 @@ def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro
         for p in patterns
     ]
 
+    paths, unmatched = stop_paths({"stops": stops_out, "patterns": patterns_out}, shapes_out)
+    if unmatched:
+        by_mode = Counter(modes[patterns[i][0]] for i in unmatched)
+        warnings.append(
+            f"{len(unmatched)} of {len(patterns)} patterns have no shape along their stops "
+            f"({', '.join(f'{mode} {count}' for mode, count in sorted(by_mode.items()))}): no paths from them"
+        )
+
     profiles = sorted({key for key, _, _ in trips}, key=lambda k: (pattern_index[k[0]], k[1], k[2]))
     profile_index = {k: i for i, k in enumerate(profiles)}
     profiles_out = []
@@ -646,21 +619,24 @@ def build(source: GtfsSource, start: dt.date, days: int = DEFAULT_DAYS, *, metro
             "trips": len(rows_out),
             "shapes": len(shapes_out),
             "shape_points": {"raw": raw_points, "kept": kept_points},
+            "paths": len(paths),
         },
         "warnings": warnings,
         "attribution": ATTRIBUTION,
     }
+    # In every file, right after the version: the app refuses a mix of two builds.
+    stamp = {"version": FORMAT_VERSION, "built_at": meta["built_at"]}
     return {
-        "network": {"version": FORMAT_VERSION, "all_routes": True, "stops": stops_out, "stations": stations_out,
+        "network": {**stamp, "all_routes": True, "stops": stops_out, "stations": stations_out,
                     "routes": routes_out, "patterns": patterns_out},
         "timetable": {
-            "version": FORMAT_VERSION,
+            **stamp,
             "window": {"start": start.isoformat(), "days": days},
             "services": unique_masks,
             "profiles": profiles_out,
             "trips": {"start": [r[0] for r in rows_out], "profile": [r[1] for r in rows_out], "service": [r[2] for r in rows_out]},
         },
-        "shapes": {"version": FORMAT_VERSION, "precision": 5, "shapes": shapes_out},
+        "shapes": {**stamp, "precision": 5, "shapes": shapes_out, "paths": paths},
         "meta": meta,
     }
 

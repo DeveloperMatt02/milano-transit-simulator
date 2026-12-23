@@ -19,7 +19,7 @@ class DayRequest {
   final GtfsFiles? savedGtfs;
 }
 
-/// A metro line as drawn on the map: its paths with the coordinates the engine uses.
+/// A metro line as drawn on the map: its paths along the tunnels, where the trains run.
 /// Colours come from the theme (lib/src/theme), as in the Lite app.
 class MetroLineShape {
   const MetroLineShape({required this.id, required this.paths});
@@ -30,12 +30,25 @@ class MetroLineShape {
   final List<List<(double, double)>> paths;
 }
 
+/// Where a station is drawn, on the track of [lines].
+class StationDot {
+  const StationDot({required this.lat, required this.lon, required this.lines});
+
+  final double lat;
+  final double lon;
+  final List<String> lines;
+}
+
 /// A metro station on the map, with the drawn lines that serve it.
 class MetroStationShape {
-  const MetroStationShape({required this.place, required this.lines});
+  const MetroStationShape({required this.place, required this.lines, required this.dots});
 
   final Place place;
   final List<String> lines;
+
+  /// One dot, or one for each line whose platforms are elsewhere (Loreto: M1 and M2 are more
+  /// than 200 m apart).
+  final List<StationDot> dots;
 
   bool get isInterchange => lines.length > 1;
 }
@@ -135,6 +148,20 @@ class ServiceDay {
 
   bool get gtfsLoaded => feedVersion != null;
 
+  /// Where a station or stop is on the map; empty when it is unknown. [lineId]: only on that line.
+  List<(double lat, double lon)> positionsOf(String placeId, {String? lineId}) {
+    for (final station in metroStations) {
+      if (station.place.id != placeId) continue;
+      final onLine = [
+        for (final dot in station.dots)
+          if (lineId == null || dot.lines.contains(lineId)) (dot.lat, dot.lon),
+      ];
+      if (onLine.isNotEmpty) return onLine;
+    }
+    final place = engine.places[placeId];
+    return place == null ? const [] : [(place.lat, place.lon)];
+  }
+
   /// The line, unless it is hidden today.
   LineInfo? line(String id) {
     for (final line in lines) {
@@ -153,6 +180,64 @@ LineRoutes lineRoutesOf(ServiceDay day, String lineId) => (_routesOfDay[day] ??=
   () => LineRoutes.fromTrips(lineId, day.schedule.trips, day.engine.places),
 );
 
+/// The points of a route: along the streets and tunnels where the way is known, straight elsewhere.
+List<(double lat, double lon)> routePoints(TransitEngine engine, List<String> stopIds) {
+  final ways = engine.pathsAlong(stopIds);
+  final points = <(double, double)>[];
+  void add((double, double) point) {
+    if (points.isEmpty || points.last != point) points.add(point);
+  }
+
+  void addPlace(String id) {
+    if (engine.places[id] case final place?) add((place.lat, place.lon));
+  }
+
+  for (final (i, way) in ways.indexed) {
+    if (way != null) {
+      way.points.forEach(add);
+    } else {
+      // From where the way before ended, to where the one after starts.
+      if (i == 0 || ways[i - 1] == null) addPlace(stopIds[i]);
+      if (i == ways.length - 1) addPlace(stopIds.last);
+    }
+  }
+  return points;
+}
+
+/// Dots closer than this are drawn as one.
+const _sameDotMetres = 25.0;
+
+/// The dots of [station]: on each of the [drawn] lines, where its trains stop.
+List<StationDot> _stationDots(TransitEngine engine, Place station, Iterable<MetroLineDef> drawn) {
+  final dots = <StationDot>[];
+  for (final line in drawn) {
+    final stops = <(double, double)>[];
+    for (final path in line.paths.values) {
+      final ways = engine.pathsAlong(path);
+      for (final (i, id) in path.indexed) {
+        if (id != station.id) continue;
+        if (i > 0) stops.addAll([ways[i - 1]?.end].nonNulls);
+        if (i < ways.length) stops.addAll([ways[i]?.start].nonNulls);
+      }
+    }
+    if (stops.isEmpty) stops.add((station.lat, station.lon));
+    final lat = stops.fold(0.0, (sum, p) => sum + p.$1) / stops.length;
+    final lon = stops.fold(0.0, (sum, p) => sum + p.$2) / stops.length;
+    final near = dots.indexWhere((d) => haversine(d.lat, d.lon, lat, lon) <= _sameDotMetres);
+    if (near < 0) {
+      dots.add(StationDot(lat: lat, lon: lon, lines: [line.id]));
+    } else {
+      final (dot, n) = (dots[near], dots[near].lines.length);
+      dots[near] = StationDot(
+        lat: (dot.lat * n + lat) / (n + 1),
+        lon: (dot.lon * n + lon) / (n + 1),
+        lines: [...dot.lines, line.id],
+      );
+    }
+  }
+  return dots;
+}
+
 Map<String, dynamic> _json(String text) => jsonDecode(text) as Map<String, dynamic>;
 
 /// Builds a [ServiceDay]; pure, so it can run in an isolate ([buildServiceDayInBackground]).
@@ -168,11 +253,17 @@ ServiceDay buildServiceDay(DayRequest request) {
     surface: surface,
   );
 
+  final carried = StopPaths.fromJson(_json(request.synthetic.stopPaths));
+
   ({DailySchedule schedule, PlaceRegistry places, TransitEngine engine}) compose(GtfsDataset? gtfs) {
     final composer = ScheduleComposer(synthetic: scheduler, gtfs: gtfs);
     final schedule = composer.compose(request.date);
     final places = composer.places();
-    return (schedule: schedule, places: places, engine: TransitEngine(schedule.trips, places));
+    return (
+      schedule: schedule,
+      places: places,
+      engine: TransitEngine(schedule.trips, places, paths: gtfs?.paths.orElse(carried) ?? carried),
+    );
   }
 
   // A dataset can fail to parse, or parse and still fail to compose (an index out of range, a
@@ -199,11 +290,6 @@ ServiceDay buildServiceDay(DayRequest request) {
     }
   }
   final (:schedule, :places, :engine) = composed ?? compose(null);
-
-  (double, double)? at(String id) {
-    final place = places[id];
-    return place == null ? null : (place.lat, place.lon);
-  }
 
   // ADR 0006: a line missing from a valid feed is not shown, so it is not drawn either.
   final drawn = [
@@ -244,12 +330,7 @@ ServiceDay buildServiceDay(DayRequest request) {
     engine: engine,
     metroLines: [
       for (final line in drawn)
-        MetroLineShape(
-          id: line.id,
-          paths: [
-            for (final path in line.paths.values) [...path.map(at).nonNulls],
-          ],
-        ),
+        MetroLineShape(id: line.id, paths: [for (final path in line.paths.values) routePoints(engine, path)]),
     ],
     placeLines: placeLines,
     lineModes: lineModes,
@@ -257,7 +338,11 @@ ServiceDay buildServiceDay(DayRequest request) {
     metroStations: [
       for (final station in metro.stations.values)
         if (places[station.id] case final place? when station.lines.any(drawnIds.contains))
-          MetroStationShape(place: place, lines: [...station.lines.where(drawnIds.contains)]),
+          MetroStationShape(
+            place: place,
+            lines: [...station.lines.where(drawnIds.contains)],
+            dots: _stationDots(engine, place, drawn.where((line) => station.lines.contains(line.id))),
+          ),
     ],
     feedVersion: dataset == null
         ? null

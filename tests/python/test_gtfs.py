@@ -168,6 +168,19 @@ class Build(unittest.TestCase):
         self.assertEqual(m1["coverage_start"], "2026-09-01")
         self.assertEqual((t15["coverage_start"], b90["coverage_start"], n25["coverage_start"]), ("2026-10-05",) * 3)
 
+    def test_every_file_says_which_build_it_is_of(self):
+        out = g.build(g.GtfsSource(FIXTURE), START, DAYS, metro_reference=REFERENCE, built_at="b7")
+        for name in g.OUTPUT_FILES:
+            self.assertEqual(out[name]["built_at"], "b7", name)
+        for name in ("network", "timetable", "shapes"):  # the app reads it without parsing the file
+            self.assertTrue(g.dumps(out[name]).startswith('{"version":1,"built_at":"b7",'), name)
+
+    def test_paths_between_stops_and_a_warning_for_the_shapes_that_miss_them(self):
+        out = g.build(g.GtfsSource(FIXTURE), START, DAYS, metro_reference=REFERENCE)
+        self.assertIn("alfa>beta", out["shapes"]["paths"])
+        self.assertEqual(out["meta"]["counts"]["paths"], len(out["shapes"]["paths"]))
+        self.assertTrue(any("no shape along their stops" in w for w in out["meta"]["warnings"]))
+
     def test_every_route_of_the_feed_is_listed(self):
         # After the tram's last day (2026-10-07) route 15 has no trips in the window, but it is
         # still listed with its coverage: the app shows it as estimated, not as missing.

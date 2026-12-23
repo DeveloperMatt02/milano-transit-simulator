@@ -32,8 +32,8 @@ Json metroLinesGeoJson(ServiceDay day, TransitPalette palette, {String? highligh
       },
 ]);
 
-/// The line shown on the map: its major routes stop to stop (GTFS shapes along the streets
-/// are F6), colour in `c`; and its stops with their place in `id` and name in `n`, as metro
+/// The line shown on the map: its major routes along the streets and tunnels, colour in `c`; and
+/// its stops with their place in `id` and name in `n`, as metro
 /// stations, so a tap opens their board.
 ({Json routes, Json stops}) shownLineGeoJson(ServiceDay day, String lineId, TransitPalette palette) {
   final routes = lineRoutesOf(day, lineId);
@@ -49,8 +49,7 @@ Json metroLinesGeoJson(ServiceDay day, TransitPalette palette, {String? highligh
           'geometry': {
             'type': 'LineString',
             'coordinates': [
-              for (final id in pattern.stopIds)
-                if (places[id] case final place?) [place.lon, place.lat],
+              for (final (lat, lon) in routePoints(day.engine, pattern.stopIds)) [lon, lat],
             ],
           },
           'properties': {'c': colour, 'l': lineId},
@@ -61,54 +60,53 @@ Json metroLinesGeoJson(ServiceDay day, TransitPalette palette, {String? highligh
         for (final id in pattern.stopIds)
           if (seen.add(id))
             if (places[id] case final place?)
-              {
-                'type': 'Feature',
-                'geometry': {
-                  'type': 'Point',
-                  'coordinates': [place.lon, place.lat],
+              for (final (lat, lon) in day.positionsOf(id, lineId: lineId))
+                {
+                  'type': 'Feature',
+                  'geometry': {
+                    'type': 'Point',
+                    'coordinates': [lon, lat],
+                  },
+                  'properties': {'id': id, 'n': place.name, 'c': colour},
                 },
-                'properties': {'id': id, 'n': place.name, 'c': colour},
-              },
     ]),
   );
 }
 
 /// The area of the line's major routes, to fit the camera to it; null without trips today.
 GeoBounds? shownLineBounds(ServiceDay day, String lineId) {
-  final places = day.engine.places;
   double? south, west, north, east;
   for (final pattern in lineRoutesOf(day, lineId).major) {
-    for (final id in pattern.stopIds) {
-      final place = places[id];
-      if (place == null) continue;
-      south = south == null || place.lat < south ? place.lat : south;
-      north = north == null || place.lat > north ? place.lat : north;
-      west = west == null || place.lon < west ? place.lon : west;
-      east = east == null || place.lon > east ? place.lon : east;
+    for (final (lat, lon) in routePoints(day.engine, pattern.stopIds)) {
+      south = south == null || lat < south ? lat : south;
+      north = north == null || lat > north ? lat : north;
+      west = west == null || lon < west ? lon : west;
+      east = east == null || lon > east ? lon : east;
     }
   }
   return south == null ? null : GeoBounds(south: south, west: west!, north: north!, east: east!);
 }
 
 /// Metro stations: id in `id`, name in `n`, ring colour in `c` (the line's, or the interchange
-/// ring), interchange flag in `x`.
+/// ring), interchange flag in `x`. An interchange has a dot for each line whose platforms are apart.
 Json metroStationsGeoJson(ServiceDay day, TransitPalette palette) => featureCollection([
   for (final station in day.metroStations)
-    {
-      'type': 'Feature',
-      'geometry': {
-        'type': 'Point',
-        'coordinates': [station.place.lon, station.place.lat],
+    for (final dot in station.dots)
+      {
+        'type': 'Feature',
+        'geometry': {
+          'type': 'Point',
+          'coordinates': [dot.lon, dot.lat],
+        },
+        'properties': {
+          'id': station.place.id,
+          'n': station.place.name,
+          'c': cssHex(
+            station.isInterchange ? palette.interchangeRing : palette.lineColor(station.lines.first, TransitMode.metro),
+          ),
+          'x': station.isInterchange,
+        },
       },
-      'properties': {
-        'id': station.place.id,
-        'n': station.place.name,
-        'c': cssHex(
-          station.isInterchange ? palette.interchangeRing : palette.lineColor(station.lines.first, TransitMode.metro),
-        ),
-        'x': station.isInterchange,
-      },
-    },
 ]);
 
 /// Vehicles: colour in `c`, line in `l`, trip in `t`, `s` true for the tracked one, opacity in
