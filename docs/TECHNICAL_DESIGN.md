@@ -168,8 +168,8 @@ Built by `scripts/build_gtfs.py` from the Comune di Milano / AMAT GTFS feed ([AD
 
 ### 9.1 Pipeline
 
-1. **Calendar** — `calendar.txt` (weekday flags over a date range) and `calendar_dates.txt` (additions/removals) give the dates of every service. The window covers 14 days from the build day (Europe/Rome) **plus the previous service day**, whose trips after midnight are still running in the early hours of the first day: 15 days, `window.start` = build day − 1. Each service becomes a bit mask over the window (bit *i* = day *i*); services with the same mask are stored once.
-2. **Trips** — for every route, `coverage_end` is the last date with trips in the *whole* feed. Only trips whose service runs inside the window are kept.
+1. **Calendar** — `calendar.txt` (weekday flags over a date range) and `calendar_dates.txt` (additions/removals) give the dates of every service. The window covers 14 days from the build day (Europe/Rome) **plus the previous service day**, whose trips after midnight are still running in the early hours of the first day: 15 days, `window.start` = build day − 1. Each service becomes a bit mask over the window (bit *i* = day *i*); services with the same mask are stored once. The window is at most **52 days** (`--days` ≤ 51), so every mask is an exact integer in JSON and in JavaScript (53 bits).
+2. **Trips** — for every route, `coverage_start` and `coverage_end` are the first and last dates with trips in the *whole* feed. Only trips whose service runs inside the window are kept.
 3. **Stop times** — streamed (the file is ~440 MB); rows are collected per window trip because a trip's rows are scattered through the file, then sorted by `stop_sequence`. Stops without times (non-timepoints) are interpolated, repeated `stop_sequence` values are dropped, non-monotonic times are clamped, trips without a time at the first or last stop or with an unknown route are skipped — all counted in the warnings. A full-network window takes ≈ 26 s and ≈ 820 MB of RAM.
 4. **Deduplication** — a *pattern* is route + headsign + stop list + shape; a *profile* is a pattern + arrival offsets + dwell times. A trip is `(start, profile, service)`. On the real feed, ~122,000 trips in a full-network window use ~790 patterns and ~8,000 profiles.
 5. **Stops and stations** — only stops used by window trips. Metro stops are matched to the stations of `js/data/metro-network.js` (nearest station on the same line within 400 m, so `LORETO M1` and `LORETO M2` become `loreto`); surface stops keep the readable `tpl_fermate.csv` name when the id matches.
@@ -187,7 +187,7 @@ All files carry `"version": 1`. Indices are positions in arrays: `stop`/`station
   "stops":    [{ "id": "11490", "name": "…", "lat": 45.46, "lon": 9.19, "wheelchair": 0 | 1 | 2, "station": "duomo" | null }],
   "stations": [{ "id": "duomo", "name": "Duomo", "lat": 45.46, "lon": 9.19, "lines": ["M1", "M3"], "stops": [12, 13] }],  // metro only
   "routes":   [{ "id": "M1", "name": "M1", "long_name": "M1 - Linea Rossa", "mode": "METRO" | "TRAM" | "FILOBUS" | "BUS",
-                 "color": "#FF0000" | null, "coverage_end": "2026-10-19" }],
+                 "color": "#FF0000" | null, "coverage_start": "2026-09-14", "coverage_end": "2026-10-19" }],  // coverage_start: optional
   "patterns": [{ "route": 0, "headsign": "Bisceglie", "stops": [12, 40, 41], "shape": 3 | null }]
 }
 ```
@@ -196,7 +196,7 @@ All files carry `"version": 1`. Indices are positions in arrays: `stop`/`station
 
 ```jsonc
 {
-  "window":   { "start": "2026-10-09", "days": 15 },   // previous service day + 14 days
+  "window":   { "start": "2026-10-09", "days": 15 },   // previous service day + 14 days; days ≤ 52
   "services": [31, 96],                               // bit masks over the window days
   "profiles": [{ "pattern": 0, "arrivals": [0, 90, 185], "dwells": [0, 20, 0] }],  // seconds; dwells omitted when all 0
   "trips":    { "start": [19800, 20400], "profile": [0, 0], "service": [0, 0] }    // columnar, sorted by start
@@ -211,4 +211,8 @@ All files carry `"version": 1`. Indices are positions in arrays: `stop`/`station
 
 ### 9.3 Using the data
 
-A route is served by GTFS on service date *d* when **all** of these hold: the route is in `network.routes`, *d* is inside the window (`window.start ≤ d < window.start + days`) and `d ≤ coverage_end`. Then the GTFS trips are authoritative — no trips that day means no service. In every other case (route missing, date outside the window, date after `coverage_end`, dataset missing) the app falls back to the synthetic timetable for that route and says so. A trip runs on window day *i* when `services[trip.service] >> i & 1`. Coverage is partial between 00:00 and 03:00 after the last window day: night trips that the feed dates to the following day (starting before 03:00) are not in the window, so the engine treats those hours like a date outside the window.
+A route is served by GTFS on service date *d* when **all** of these hold: the route is in `network.routes`, *d* is inside the window (`window.start ≤ d < window.start + days`) and `coverage_start ≤ d ≤ coverage_end` (a missing `coverage_start`, in datasets built before it was added, means no lower bound). Then the GTFS trips are authoritative — no trips that day means no service. In every other case (route missing, date outside the window, date before `coverage_start` or after `coverage_end`, dataset missing) the app falls back to the synthetic timetable for that route and says so. The lower bound matters when a fresh feed starts on the build day: the window's first day (the previous service day, shown between 00:00 and 03:00 of the build day) has no trips of the new feed and falls back instead of showing no service at all. This rule is still the open point of [ADR 0004](adr/0004-gtfs-dataset-format-and-refresh.md) (see the [roadmap](ROADMAP.md#open-points)).
+
+A trip runs on window day *i* when bit *i* of `services[trip.service]` is set. Readers compiled to JavaScript must not use `>>`/`&` for it (32-bit operators there): the Dart core divides by 2^*i* and checks the parity. Coverage is partial between 00:00 and 03:00 after the last window day: night trips that the feed dates to the following day (starting before 03:00) are not in the window, so the engine treats those hours like a date outside the window.
+
+**Line ids.** The app shows the public line name, as in `routes[].name`. The synthetic timetable comes from open-data CSVs that number the night lines with AMAT's internal ids (`115` = N15, `124`–`127` = N24–N27, `151`–`154` = NM1–NM4); the Dart core maps them (`canonicalLineId`), so a night line keeps one id whichever source its times come from.
